@@ -47,3 +47,24 @@ export async function migrate(pool: pg.Pool): Promise<void> {
     client.release();
   }
 }
+
+/** Runs `work` in one transaction that holds a lock named `key`. Use only `db` inside it. */
+export async function withLock<T>(
+  pool: pg.Pool,
+  key: string,
+  work: (db: pg.PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}

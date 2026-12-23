@@ -9,24 +9,22 @@ import { createFileStorage } from '@shipstack-ai/file-storage';
 import { memoryAdapter as memoryFiles } from '@shipstack-ai/file-storage/memory';
 import { createJobs } from '@shipstack-ai/jobs';
 import { postgresAdapter as jobsAdapter } from '@shipstack-ai/jobs/postgres';
-import {
-  createNotifications,
-  type DeliverPayload as DeliverEmail,
-  type EmailAdapter,
-} from '@shipstack-ai/notifications';
+import { createNotifications, type EmailAdapter } from '@shipstack-ai/notifications';
 import { consoleEmailAdapter } from '@shipstack-ai/notifications/memory';
 import { smtpAdapter } from '@shipstack-ai/notifications/smtp';
 import { createRateLimiter, slidingWindow } from '@shipstack-ai/rate-limit';
 import { memoryStore as limitStore } from '@shipstack-ai/rate-limit/memory';
 import { createRbac, defineRoles } from '@shipstack-ai/rbac';
 import { postgresStore as rbacStore } from '@shipstack-ai/rbac/postgres';
-import { createWebhooks, type DeliverPayload as DeliverWebhook } from '@shipstack-ai/webhooks';
+import { createWebhooks } from '@shipstack-ai/webhooks';
 import { postgresStore as webhooksStore } from '@shipstack-ai/webhooks/postgres';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { PgBoss } from 'pg-boss';
 import type { Config } from './config.js';
 import { templates } from './emails.js';
+
+export const FREE_PROJECT_LIMIT = 3;
 
 export const roles = defineRoles({
   member: ['projects:read', 'projects:create', 'files:read', 'files:upload'],
@@ -37,22 +35,34 @@ export const roles = defineRoles({
   owner: { inherits: ['admin'] },
 });
 
+/** What the tests change. */
+export interface Overrides {
+  email?: EmailAdapter;
+  jobRetentionSeconds?: number;
+  jobCleanupSeconds?: number;
+}
+
 export type Modules = Awaited<ReturnType<typeof createModules>>;
 
-export async function createModules(
-  config: Config,
-  pool: pg.Pool,
-  overrides: { email?: EmailAdapter } = {},
-) {
-  // console, minus debug (webhooks logs every delivery there, response body included).
-  const logger = { debug: () => {}, info: console.info, warn: console.warn, error: console.error };
+export async function createModules(config: Config, pool: pg.Pool, overrides: Overrides = {}) {
+  const logger = console;
 
   // Jobs: a Postgres queue. notifications and webhooks only see its `enqueue` method.
-  const boss = new PgBoss({ connectionString: config.databaseUrl });
+  const boss = new PgBoss({
+    connectionString: config.databaseUrl,
+    // Old jobs are only deleted when pg-boss runs its cleanup, by default once a day.
+    maintenanceIntervalSeconds: overrides.jobCleanupSeconds ?? 300,
+    ...(overrides.jobCleanupSeconds && { superviseIntervalSeconds: overrides.jobCleanupSeconds }),
+  });
   const jobs = createJobs({
     // Job payloads contain email tokens in clear text, so keep finished jobs only as long as a
     // token lives (the default is 7 days).
-    adapter: jobsAdapter({ boss, logger, retentionSeconds: 3600, pollingIntervalSeconds: 0.5 }),
+    adapter: jobsAdapter({
+      boss,
+      logger,
+      retentionSeconds: overrides.jobRetentionSeconds ?? 3600,
+      pollingIntervalSeconds: 0.5,
+    }),
     logger,
   });
 
@@ -101,12 +111,7 @@ export async function createModules(
 
   // Billing: Stripe when its key is set, otherwise the fake provider.
   const fake = fakeProvider({ webhookSecret: randomUUID() });
-  let provider: BillingProvider = {
-    ...fake,
-    // The fake numbers its customers from 1 in every process, which collides with rows already
-    // in Postgres, so give them unique ids.
-    createCustomer: async () => ({ id: `cus_dev_${randomUUID()}` }),
-  };
+  let provider: BillingProvider = fake;
   if (config.stripe) {
     const { stripeProvider } = await import('@shipstack-ai/billing/stripe');
     provider = stripeProvider({
@@ -117,7 +122,7 @@ export async function createModules(
   const billingData = billingStore({ client: pool });
   const billing = createBilling({
     plans: definePlans({
-      free: { features: { maxProjects: 3 } },
+      free: { features: { maxProjects: FREE_PROJECT_LIMIT } },
       pro: { stripePriceId: config.proPriceId, features: { maxProjects: 100 } },
     }),
     defaultPlan: 'free',
@@ -154,17 +159,12 @@ export async function createModules(
     webhooks,
     storage,
     files,
-    limits: { authByIp: limiter(30), createProject: limiter(20) },
+    limits: { authByIp: limiter(30), perUser: limiter(20) },
   };
 }
 
 /** The background workers. They run in the API process; they could run in their own. */
 export async function startWorkers({ jobs, notifications, webhooks }: Modules): Promise<void> {
-  // The braces matter: a job handler returns nothing, and both deliver() methods return a result.
-  await jobs.worker<DeliverEmail>('notifications.deliver', async (job) => {
-    await notifications.deliver(job);
-  });
-  await jobs.worker<DeliverWebhook>('webhooks.deliver', async (job) => {
-    await webhooks.deliver(job);
-  });
+  await jobs.worker('notifications.deliver', notifications.deliver);
+  await jobs.worker('webhooks.deliver', webhooks.deliver);
 }

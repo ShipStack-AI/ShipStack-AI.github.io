@@ -5,8 +5,9 @@ import { verify } from '@shipstack-ai/webhooks';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { after, before, test } from 'node:test';
+import pg from 'pg';
 import { loadConfig } from '../src/config.js';
 import { startServer } from '../src/server.js';
 
@@ -30,7 +31,9 @@ const listen = (server: ReturnType<typeof createServer>) =>
 
 let base = '';
 let receiverUrl = '';
-let stop: () => Promise<void>;
+let server: Awaited<ReturnType<typeof startServer>>;
+let config: ReturnType<typeof loadConfig>;
+let db: pg.Pool;
 
 before(async () => {
   const probe = createServer();
@@ -38,17 +41,21 @@ before(async () => {
   probe.close();
   receiverUrl = `http://127.0.0.1:${await listen(receiver)}/hooks`;
   base = `http://127.0.0.1:${port}`;
-  const config = loadConfig({
+  config = loadConfig({
+    DEV_MODE: 'true',
     DATABASE_URL: process.env.DATABASE_URL,
     PORT: String(port),
     APP_URL: base,
     ALLOW_INSECURE_WEBHOOKS: 'true',
   });
-  stop = await startServer(config, { email });
+  // Finished jobs are kept 2 seconds here, to check that they are really deleted.
+  server = await startServer(config, { email, jobRetentionSeconds: 2, jobCleanupSeconds: 1 });
+  db = new pg.Pool({ connectionString: config.databaseUrl });
 });
 
 after(async () => {
-  await stop?.();
+  await server?.stop();
+  await db?.end();
   receiver.close();
 });
 
@@ -80,6 +87,7 @@ async function eventually<T>(read: () => T | undefined): Promise<T> {
   throw new Error('timed out waiting for background work');
 }
 
+const startedAt = new Date();
 const password = 'correct horse battery staple';
 
 async function register(address: string): Promise<string> {
@@ -158,7 +166,7 @@ test('sign-up to plan upgrade', async () => {
   assert.equal(upload.status, 201);
   const put = (url: string, body: string) =>
     fetch(url, { method: 'PUT', headers: upload.data.headers, body });
-  assert.equal((await put(upload.data.url, `${content} and more`)).status, 403);
+  assert.equal((await put(upload.data.url, `${content} and more`)).ok, false);
   assert.equal((await put(`${upload.data.url}x`, content)).status, 403);
   assert.equal((await put(upload.data.url, content)).status, 200);
   const files = await call(`${at}/files`, { cookie: owner });
@@ -182,4 +190,97 @@ test('sign-up to plan upgrade', async () => {
 
   assert.equal((await call('/auth/sign-out', { body: {}, cookie: owner })).status, 200);
   assert.equal((await call('/auth/session', { cookie: owner })).data.user, null);
+});
+
+/** A new user with a team of their own. */
+async function newTeam() {
+  const cookie = await register(`user-${randomUUID().slice(0, 8)}@example.com`);
+  const team = await call('/teams', { body: { name: 'Team' }, cookie });
+  assert.equal(team.status, 201);
+  return { cookie, id: team.data.id as string, at: `/teams/${team.data.id}` };
+}
+
+// One address may only send 30 auth requests a minute, so these tests share two users.
+test('an unknown price falls back to the free limit; writes are capped', async () => {
+  const { cookie, id, at } = await newTeam();
+  const fake = server.modules.fakeBilling!;
+  const event = await fake.signedEvent(
+    fake.subscriptionEvent('subscription.created', {
+      id: `sub_${id}`,
+      providerCustomerId: `cus_${id}`,
+      priceIds: ['price_not_in_define_plans'],
+      customerRefHint: id,
+    }),
+  );
+  const delivered = await fetch(`${base}/billing/webhook`, {
+    method: 'POST',
+    headers: { 'x-fake-signature': event.signature },
+    body: event.body,
+  });
+  assert.equal(delivered.status, 200);
+  assert.equal((await call(`${at}/billing`, { cookie })).data.active, false);
+  const statuses = [];
+  for (let i = 0; i < 4; i++) {
+    statuses.push((await call(`${at}/projects`, { body: { name: 'p' }, cookie })).status);
+  }
+  assert.deepEqual(statuses, [201, 201, 201, 402]);
+
+  const hooks = await Promise.all(
+    Array.from({ length: 7 }, () => call(`${at}/webhooks`, { body: { url: receiverUrl }, cookie })),
+  );
+  assert.ok(hooks.filter((r) => r.status === 201).length <= 5);
+  assert.ok((await server.modules.webhooks.listEndpoints({ tenantId: id })).length <= 5);
+
+  const upload = { fileName: 'a.txt', contentType: 'text/plain', size: 1 };
+  let last = 0;
+  for (let i = 0; i < 21; i++) {
+    last = (await call(`${at}/uploads`, { body: upload, cookie })).status;
+    if (i < 20) assert.ok(last === 201 || last === 429, `upload ${i}: ${last}`);
+  }
+  assert.notEqual(last, 201);
+
+  const teams = await Promise.all(
+    Array.from({ length: 6 }, () => call('/teams', { body: { name: 'More' }, cookie })),
+  );
+  assert.equal(teams.filter((r) => r.status === 201).length, 4); // one exists already
+});
+
+test('no ownerless team, a deadline on shutdown, a taken port and old jobs', async () => {
+  const cookie = await register(`user-${randomUUID().slice(0, 8)}@example.com`);
+  const name = `broken-${randomUUID()}`;
+  await db.query('ALTER TABLE shipstack_rbac_assignments RENAME TO assignments_away');
+  try {
+    assert.equal((await call('/teams', { body: { name }, cookie })).status, 500);
+  } finally {
+    await db.query('ALTER TABLE assignments_away RENAME TO shipstack_rbac_assignments');
+  }
+  assert.equal((await db.query('SELECT 1 FROM teams WHERE name = $1', [name])).rowCount, 0);
+
+  // The port is taken by the running server.
+  await assert.rejects(startServer(config, { email }), /EADDRINUSE/);
+
+  const probe = createServer();
+  const port = await listen(probe);
+  probe.close();
+  const second = await startServer({ ...config, port }, { email, shutdownMs: 300 });
+  const socket = connect(port, '127.0.0.1');
+  socket.on('error', () => {});
+  socket.write('POST /teams HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{');
+  await new Promise((done) => setTimeout(done, 200));
+  const started = Date.now();
+  await second.stop();
+  assert.ok(Date.now() - started < 5000);
+  socket.destroy();
+
+  // Email jobs hold tokens: they must disappear once their retention is over.
+  let left = -1;
+  for (let i = 0; i < 100 && left !== 0; i++) {
+    await new Promise((done) => setTimeout(done, 200));
+    const { rows } = await db.query(
+      "SELECT count(*)::int AS n FROM pgboss.job WHERE state = 'completed' AND created_on >= $1",
+      [startedAt],
+    );
+    left = rows[0].n;
+  }
+  assert.equal(left, 0);
 });

@@ -6,7 +6,7 @@ try {
 } catch {}
 
 const config = loadConfig(process.env);
-const stop = await startServer(config);
+const { stop } = await startServer(config);
 console.log(`Listening on ${config.appUrl}`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

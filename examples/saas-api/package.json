@@ -11,10 +11,10 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "local:install": "bash scripts/local-install.sh",
-    "local": "docker compose up -d --wait && pnpm start",
+    "local": "docker compose up -d --wait && DEV_MODE=true tsx src/main.ts",
     "start": "tsx src/main.ts",
-    "dev": "tsx watch src/main.ts",
-    "test": "node --import tsx --test test/smoke.test.ts",
+    "dev": "DEV_MODE=true tsx watch src/main.ts",
+    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

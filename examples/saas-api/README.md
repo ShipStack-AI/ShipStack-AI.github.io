@@ -22,9 +22,10 @@ Teams own projects. Read it in this order, about 15 minutes:
 
 ## Run it
 
-**The packages are not on npm yet, and the module repositories are private.** So today this example
-only runs if you have access to them. `package.json` declares the version ranges it will use after
-the release. Until then, clone the module repositories next to this website repository:
+**The packages are not on npm yet, and the module repositories are private.** Without access to those
+repositories you can read this example, but you cannot install, run or test it. It will install
+from npm once the packages are published. `package.json` already declares the version ranges
+for that. With access, clone the module repositories next to this website repository:
 
 ```
 some-folder/
@@ -40,9 +41,12 @@ pnpm local           # starts Postgres with docker compose, migrates, serves loc
 ```
 
 If the clones are elsewhere, set `SHIPSTACK_MODULES_DIR`. To use your own Postgres instead of
-Docker, give it an empty database: `DATABASE_URL=postgres://... pnpm start`.
+Docker, give it an empty database: `DATABASE_URL=postgres://... pnpm dev`.
 
-No other setting is needed. See [`.env.example`](.env.example) for SMTP and Stripe.
+`pnpm local` and `pnpm dev` set `DEV_MODE=true`: emails (with their tokens) are printed to the
+console, billing is fake and anyone who may manage a team's billing can upgrade it for free. It is
+refused unless the app is on localhost. `pnpm start` runs without it and needs real settings, listed
+in [`.env.example`](.env.example).
 
 ## Try it
 
@@ -77,6 +81,12 @@ curl -b cookies -H "$json" -d '{}' localhost:3000/dev/teams/$team/upgrade
 | `POST /billing/webhook` | the provider's signature |
 | `POST /dev/teams/:team/upgrade` | `billing:manage`; exists only with the fake provider |
 
+There is no route to remove a member or a webhook endpoint. `rbac.revoke()` and
+`webhooks.deleteEndpoint()` do it; add routes before real use.
+
+Fixed limits: 5 teams per user, 5 webhook endpoints and 20 uploads per team, and 20 of each kind of
+write per user per minute.
+
 ## Test
 
 ```sh
@@ -85,17 +95,21 @@ pnpm test        # real HTTP server, real Postgres, real job queue; email captur
 pnpm typecheck
 ```
 
-The test writes to the database in `DATABASE_URL`, so point it at a development database.
+The tests write to the database in `DATABASE_URL`, and briefly rename a table, so point them at a
+database used for nothing else.
 
 ## Before you copy this into production
 
-`NODE_ENV=production` refuses to start without `DATABASE_URL`, an https `APP_URL`, SMTP and Stripe.
-It does not fix these, which are yours to change:
+Without `DEV_MODE` the app refuses to start unless `DATABASE_URL`, an https `APP_URL`, SMTP and
+Stripe are set. That does not fix these, which are yours to change:
 
-- Rate limits live in memory, per process. Use the Redis store with more than one instance.
+- Rate limits and the upload count live in memory, per process. Use the Redis store and Postgres
+  with more than one instance.
 - Uploaded files live in memory and disappear on restart. Use the S3 adapter.
-- Behind a proxy, take the client IP from the proxy's header in `src/app.ts`.
-- Email jobs hold the verification or reset token in clear text in the `pgboss` tables, for up to
-  an hour after sending here. Restrict who can read that schema.
+- Behind a reverse proxy, set `TRUSTED_PROXY_HOPS` to the number of proxies of your own, or everyone
+  shares one rate limit. The client address is read from the right of `X-Forwarded-For`.
+- Email jobs hold the verification or reset token in clear text in the `pgboss` tables. A finished
+  job is deleted about an hour later (cleanup runs every 5 minutes). A job that never ran, for
+  example with no worker, can stay for 14 days. Restrict who can read that schema.
 - Outbound webhooks are queued after the project is saved, not in the same transaction.
 - Stripe: point a webhook at `/billing/webhook` and set `STRIPE_PRO_PRICE_ID`.

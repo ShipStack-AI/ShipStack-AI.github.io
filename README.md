@@ -27,7 +27,7 @@ pnpm gen:images     # re-render the OG image and icons (needs Playwright)
 
 ## Examples
 
-[`examples/saas-api`](examples/saas-api) is a small Hono and Postgres API that uses all eight modules together. It is its own pnpm project: the site's build, lockfile and deployment do not include it, and CI does not run it, because the module packages are not on npm yet.
+[`examples/saas-api`](examples/saas-api) is a small Hono and Postgres API that uses all eight modules together. It is its own pnpm project: the site's build, lockfile and deployment do not include it, and CI does not run it, because the module packages are not on npm yet and their repositories are private: visitors can read the example, not run it.
 
 ## Content and honesty
 

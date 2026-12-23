@@ -1,0 +1,6 @@
+node_modules/
+.tarballs/
+.env
+*.log
+# Not committed until the packages are on npm: today it would only pin local tarballs.
+pnpm-lock.yaml

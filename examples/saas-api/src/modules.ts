@@ -60,7 +60,9 @@ export async function createModules(
     from: config.from,
     templates,
     adapters: {
-      email: overrides.email ?? (config.smtp ? smtpAdapter({ smtp: config.smtp }) : consoleEmailAdapter()),
+      email:
+        overrides.email ??
+        (config.smtp ? smtpAdapter({ smtp: config.smtp }) : consoleEmailAdapter()),
     },
     queue: jobs,
     logger,

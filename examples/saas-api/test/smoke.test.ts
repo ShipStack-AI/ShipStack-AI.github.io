@@ -52,7 +52,10 @@ after(async () => {
   receiver.close();
 });
 
-async function call(path: string, options: { body?: unknown; cookie?: string; origin?: string; signature?: string } = {}) {
+async function call(
+  path: string,
+  options: { body?: unknown; cookie?: string; origin?: string; signature?: string } = {},
+) {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.cookie) headers.cookie = options.cookie;
@@ -95,11 +98,23 @@ test('sign-up to plan upgrade', async () => {
   const owner = await register(`owner-${run}@example.com`);
   const memberEmail = `member-${run}@example.com`;
   const member = await register(memberEmail);
-  assert.equal((await call('/auth/session', { cookie: owner })).data.user.email, `owner-${run}@example.com`);
+  assert.equal(
+    (await call('/auth/session', { cookie: owner })).data.user.email,
+    `owner-${run}@example.com`,
+  );
 
   // Teams and roles
   assert.equal((await call('/teams', { body: { name: 'Acme' } })).status, 401);
-  assert.equal((await call('/teams', { body: { name: 'Acme' }, cookie: owner, origin: 'https://evil.example' })).status, 403);
+  assert.equal(
+    (
+      await call('/teams', {
+        body: { name: 'Acme' },
+        cookie: owner,
+        origin: 'https://evil.example',
+      })
+    ).status,
+    403,
+  );
   const team = await call('/teams', { body: { name: 'Acme' }, cookie: owner });
   assert.equal(team.status, 201);
   const at = `/teams/${team.data.id}`;
@@ -111,7 +126,8 @@ test('sign-up to plan upgrade', async () => {
   // Webhook endpoint, then an event delivered by the worker with a valid signature
   const hook = await call(`${at}/webhooks`, { body: { url: receiverUrl }, cookie: owner });
   assert.equal(hook.status, 201);
-  const create = (name: string, cookie = owner) => call(`${at}/projects`, { body: { name }, cookie });
+  const create = (name: string, cookie = owner) =>
+    call(`${at}/projects`, { body: { name }, cookie });
   assert.equal((await create('one', member)).status, 201);
   const delivery = await eventually(() => received[0]);
   const event = await verify(delivery, hook.data.secret);
@@ -120,10 +136,16 @@ test('sign-up to plan upgrade', async () => {
   // Plan entitlements: free allows 3, parallel requests cannot go past it
   const parallel = await Promise.all(['two', 'three', 'four', 'five'].map((n) => create(n)));
   assert.deepEqual(parallel.map((r) => r.status).sort(), [201, 201, 402, 402]);
-  assert.equal((await call('/billing/webhook', { body: { id: 'evt_forged' }, signature: '00' })).status, 400);
+  assert.equal(
+    (await call('/billing/webhook', { body: { id: 'evt_forged' }, signature: '00' })).status,
+    400,
+  );
   const checkout = await call(`${at}/billing/checkout`, { body: {}, cookie: owner });
   assert.match(checkout.data.url, /^https:\/\/checkout\.fake\.test\//);
-  assert.equal((await call(`/dev${at}/upgrade`, { body: {}, cookie: owner })).data.status, 'processed');
+  assert.equal(
+    (await call(`/dev${at}/upgrade`, { body: {}, cookie: owner })).data.status,
+    'processed',
+  );
   assert.equal((await call(`${at}/billing`, { cookie: owner })).data.planId, 'pro');
   assert.equal((await create('six')).status, 201);
 
@@ -152,7 +174,9 @@ test('sign-up to plan upgrade', async () => {
 
   let guess = 0;
   for (let i = 0; i < 12 && guess !== 429; i++) {
-    guess = (await call('/auth/sign-in', { body: { email: memberEmail, password: 'wrong password here' } })).status;
+    guess = (
+      await call('/auth/sign-in', { body: { email: memberEmail, password: 'wrong password here' } })
+    ).status;
   }
   assert.equal(guess, 429);
 

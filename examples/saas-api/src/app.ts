@@ -59,7 +59,10 @@ export function createApp(config: Config, pool: pg.Pool, m: Modules) {
     if (err instanceof HTTPException) return err.getResponse();
     // Module errors carry a stable code and an HTTP status.
     if (isShipStackError(err) && err.status < 500) {
-      return c.json({ error: { code: err.code, message: err.message } }, err.status as ContentfulStatusCode);
+      return c.json(
+        { error: { code: err.code, message: err.message } },
+        err.status as ContentfulStatusCode,
+      );
     }
     console.error(err);
     return c.json({ error: { message: 'Internal error' } }, 500);
@@ -89,7 +92,9 @@ export function createApp(config: Config, pool: pg.Pool, m: Modules) {
     // CSRF: the session is a cookie, so refuse requests a browser sends from another site.
     const origin = c.req.header('origin');
     const site = c.req.header('sec-fetch-site');
-    const crossSite = origin ? origin !== config.appUrl : site !== undefined && site !== 'same-origin' && site !== 'none';
+    const crossSite = origin
+      ? origin !== config.appUrl
+      : site !== undefined && site !== 'same-origin' && site !== 'none';
     if (c.req.method !== 'GET' && crossSite) fail(403, 'Origin not allowed');
 
     const session = await m.auth.getSession(c.req.raw);
@@ -155,7 +160,10 @@ export function createApp(config: Config, pool: pg.Pool, m: Modules) {
       await client.query('BEGIN');
       // Lock the team row so two parallel requests cannot both take the last free slot.
       await client.query('SELECT 1 FROM teams WHERE id = $1 FOR UPDATE', [teamId]);
-      const count = await client.query('SELECT count(*)::int AS n FROM projects WHERE team_id = $1', [teamId]);
+      const count = await client.query(
+        'SELECT count(*)::int AS n FROM projects WHERE team_id = $1',
+        [teamId],
+      );
       if (count.rows[0].n >= max) fail(402, `Your plan allows ${max} projects`);
       await client.query(
         'INSERT INTO projects (id, team_id, name, created_by) VALUES ($1, $2, $3, $4)',
@@ -233,7 +241,8 @@ export function createApp(config: Config, pool: pg.Pool, m: Modules) {
     const fileName = text(input, 'fileName').replace(/[^A-Za-z0-9._-]/g, '_');
     const contentType = text(input, 'contentType');
     const size = Number(input.size);
-    if (!UPLOAD_TYPES.includes(contentType)) fail(400, `contentType must be one of ${UPLOAD_TYPES.join(', ')}`);
+    if (!UPLOAD_TYPES.includes(contentType))
+      fail(400, `contentType must be one of ${UPLOAD_TYPES.join(', ')}`);
     if (!Number.isInteger(size) || size < 1 || size > MAX_UPLOAD_BYTES) {
       fail(400, `size must be 1 to ${MAX_UPLOAD_BYTES} bytes`);
     }

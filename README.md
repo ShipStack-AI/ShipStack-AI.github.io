@@ -25,6 +25,10 @@ pnpm sync:snippets  # re-pull every module's examples/basic.ts and re-pin it (se
 pnpm gen:images     # re-render the OG image and icons (needs Playwright)
 ```
 
+## Examples
+
+[`examples/saas-api`](examples/saas-api) is a small Hono and Postgres API that uses all eight modules together. It is its own pnpm project: the site's build, lockfile and deployment do not include it, and CI does not run it, because the module packages are not on npm yet.
+
 ## Content and honesty
 
 Everything the site says about modules comes from **`src/data/modules.ts`**: status (`built` / `in-progress`), the `published` flag for npm, spec rows and the deferred list (taken from each module's README), and the card excerpt range. All eight parts are at v0.1 and none is on npm yet, so no page links to npm and the hero says "Not on npm yet". Hero counts, section titles, the comparison table and the footer are derived from the same data.

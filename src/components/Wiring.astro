@@ -1,5 +1,5 @@
 ---
-import { modules } from '../data/modules';
+import { GITHUB_ORG, modules } from '../data/modules';
 import SectionHead from './SectionHead.astro';
 
 const W = 200;
@@ -178,6 +178,12 @@ const wires = [
         </tbody>
       </table>
     </div>
+
+    <p class="example">
+      See every part wired into one app:
+      <a href={`${GITHUB_ORG}/website/tree/main/examples/saas-api`} rel="noopener">examples/saas-api</a>, a small Hono
+      and Postgres API. Until the packages are on npm it runs only from local clones of the module repos.
+    </p>
   </div>
 </section>
 
@@ -391,6 +397,10 @@ const wires = [
   .netlist {
     margin-top: var(--s4);
     overflow-x: auto;
+  }
+  .example {
+    margin-top: var(--s4);
+    color: var(--ink-2);
   }
   table {
     width: 100%;

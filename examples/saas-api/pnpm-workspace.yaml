@@ -1,0 +1,5 @@
+# Makes this folder its own pnpm project, separate from the website around it.
+packages:
+  - .
+onlyBuiltDependencies:
+  - esbuild

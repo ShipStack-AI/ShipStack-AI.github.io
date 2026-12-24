@@ -11,7 +11,7 @@ export function createAuth(sendLink: SendLink): Auth {
     sendLink(email, token);
   };
   return {
-    // Whoever signs up has not shown that the address is theirs, so their password is not kept.
+    // Takes no password: whoever signs up has not shown that the address is theirs.
     signUp(email) {
       if (!passwords.has(email)) send(email);
     },

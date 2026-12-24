@@ -1,0 +1,252 @@
+---
+// The lab drawn as a shipyard with one slipway. A project is a ship and its parts are the blocks of the hull:
+// on the slip while it is being built, afloat when it is live, a dashed outline when it is stopped.
+// Decorative: the page says the same in text next to it.
+import type { ProjectStatus } from '../data/projects';
+
+interface Props {
+  /** null draws the empty slip. */
+  status: ProjectStatus | null;
+  parts?: string[];
+  /** wide: the large drawing. narrow: the same for phones. small: one state, for the legend. */
+  size: 'wide' | 'narrow' | 'small';
+  /** Lower the blocks into place once, when the page loads. */
+  build?: boolean;
+  id: string;
+}
+const { status, parts = [], size, build = false, id } = Astro.props;
+
+const afloat = status === 'live';
+const dims = {
+  wide: { W: 1200, H: 404, L: 700, D: 164, hullX: 132, shore: 868, water: 326, text: 14 },
+  narrow: { W: 400, H: 262, L: 300, D: 112, hullX: 26, shore: 338, water: 212, text: 15 },
+  small: { W: 240, H: 112, L: 150, D: 40, hullX: 22, shore: 184, water: 84, text: 0 },
+}[size];
+const { W, H, L, D, text } = dims;
+const TILT = afloat ? 0 : 4;
+const shore = afloat ? 0 : dims.shore;
+const water = afloat ? dims.water - D * 0.2 : dims.water;
+const hullX = afloat ? shore + (W - shore - L) / 2 : dims.hullX;
+// Afloat, the water reaches the joint between the two rows. On the slip, the keel rests on blocks.
+const blocks = D * 0.1;
+const top = afloat ? water - D * 0.54 : water - D - blocks;
+const at = (x: number, y: number) => `${(hullX + x * L).toFixed(1)} ${(top + y * D).toFixed(1)}`;
+
+// Side view: raked bow on the left, counter stern on the right, a little sheer in the deck.
+const hull = `M${at(-0.02, -0.14)} Q${at(0.3, 0.02)} ${at(0.62, 0.02)} T${at(1, -0.05)} L${at(0.985, 0.5)} L${at(0.93, 0.66)} L${at(0.915, 1)} L${at(0.11, 1)} Q${at(0.055, 0.9)} ${at(0.045, 0.6)} Z`;
+const perRow = Math.max(1, Math.ceil(parts.length / 2));
+const cells = parts.map((name, i) => {
+  const low = i < perRow;
+  const n = low ? perRow : parts.length - perRow;
+  const col = low ? i : i - perRow;
+  // The lower row starts behind the bow and ends before the propeller.
+  const from = low ? 0.045 : -0.02;
+  const to = low ? 0.935 : 1;
+  const w = (to - from) / n;
+  const nudge = col === 0 ? (low ? 0.012 : 0.02) : 0;
+  return {
+    name,
+    no: String(i + 1).padStart(2, '0'),
+    low,
+    x: hullX + (from + w * col) * L,
+    y: top + (low ? 0.52 : -0.2) * D,
+    w: w * L,
+    h: (low ? 0.48 : 0.72) * D,
+    cx: hullX + (from + w * (col + 0.5) + nudge) * L,
+    cy: top + (low ? 0.76 : 0.27) * D,
+    i,
+  };
+});
+const props = Array.from({ length: 12 }, (_, i) => hullX + L * (0.13 + i * 0.07));
+const wave = (y: number, x: number) => `M${x} ${y}H${W}`;
+---
+
+<svg class:list={['slip', `slip--${size}`, `slip--${status ?? 'empty'}`, build && 'slip--build']} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
+  <defs>
+    <clipPath id={`${id}-hull`}><path d={hull}></path></clipPath>
+    <pattern id={`${id}-soil`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V8" class="slip__soil"></path>
+    </pattern>
+  </defs>
+
+  <g class="slip__sea">
+    <rect x={shore} y={water} width={W - shore} height={H - water}></rect>
+    <path d={wave(water, shore)} class="slip__level"></path>
+    <path d={wave(water + 10, shore + W * 0.06)} stroke-dasharray={size === 'wide' ? '46 14 90 14' : '20 8 40 8'}></path>
+    <path d={wave(water + 20, shore + W * 0.1)} stroke-dasharray={size === 'wide' ? '18 22 60 22' : '10 10 24 10'}></path>
+  </g>
+
+  {!afloat && (
+    <g transform={`rotate(${TILT} ${shore} ${water})`}>
+      <path class="slip__ground" fill={`url(#${id}-soil)`} d={`M${-W * 0.1} ${water}H${shore}V${water + (size === 'small' ? 9 : 16)}H${-W * 0.1}Z`}></path>
+      <path class="slip__way" d={`M${-W * 0.1} ${water}H${shore}`}></path>
+      <path class="slip__sunk" d={`M${shore} ${water}H${W * 0.98}`}></path>
+      {props.map((x) => <rect class="slip__prop" x={x} y={water - blocks} width={L * 0.025} height={blocks}></rect>)}
+    </g>
+  )}
+
+  {status && (
+    <g transform={`rotate(${TILT} ${shore} ${water})`}>
+      {status !== 'stopped' && (
+        <g class="slip__screw">
+          <path d={`M${at(0.93, 0.8)}H${hullX + L * 0.952}`}></path>
+          <ellipse cx={hullX + L * 0.953} cy={top + D * 0.8} rx={L * 0.006} ry={D * 0.13}></ellipse>
+          <path d={`M${at(0.968, 0.55)}L${at(0.966, 0.95)}L${at(0.99, 0.95)}L${at(0.985, 0.5)}Z`}></path>
+        </g>
+      )}
+      {cells.map((c) => (
+        <g class="slip__block" style={`--i:${c.i}`}>
+          {build && <path class="slip__cable" d={`M${c.cx} ${c.y + c.h * 0.4}V${-H}`}></path>}
+          <g clip-path={`url(#${id}-hull)`}>
+            <rect class:list={['slip__cell', c.low && 'slip__cell--low']} x={c.x} y={c.y} width={c.w} height={c.h}></rect>
+          </g>
+          {text > 0 && (
+            <text class:list={['slip__text', c.low && 'slip__text--low']} x={c.cx} y={c.cy} font-size={text} text-anchor="middle">
+              <tspan class="slip__no" x={c.cx} dy={size === 'wide' ? '-0.15em' : '0.35em'}>{c.no}</tspan>
+              {size === 'wide' && <tspan class="slip__name" x={c.cx} dy="1.35em">{c.name}</tspan>}
+            </text>
+          )}
+        </g>
+      ))}
+      <path class="slip__hull" d={hull}></path>
+    </g>
+  )}
+
+  {size !== 'small' && !afloat && (
+    <g class="slip__note" font-size={size === 'wide' ? 13 : 15}>
+      <text x={size === 'wide' ? 132 : 26} y={H - (size === 'wide' ? 12 : 10)}>Slipway: building</text>
+      <text x={W - (size === 'wide' ? 32 : 14)} y={H - (size === 'wide' ? 12 : 10)} text-anchor="end">Water: live</text>
+    </g>
+  )}
+</svg>
+
+<style>
+  .slip {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: hidden;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    font-family: var(--font-mono);
+  }
+  .slip__soil {
+    stroke: var(--blue);
+    stroke-width: 1.5;
+    opacity: 0.6;
+  }
+  .slip__ground {
+    stroke: none;
+  }
+  .slip__way {
+    stroke-width: 3;
+  }
+  .slip__sunk {
+    stroke: var(--blue);
+    stroke-dasharray: 6 6;
+  }
+  .slip__prop {
+    fill: var(--paper);
+  }
+  .slip__sea rect {
+    fill: var(--blue);
+    stroke: none;
+    opacity: 0.09;
+  }
+  .slip__sea path {
+    stroke: var(--blue);
+    stroke-width: 1;
+  }
+  .slip__sea .slip__level {
+    stroke-width: 2;
+  }
+  .slip__cell {
+    fill: var(--paper);
+  }
+  .slip__cell--low {
+    fill: var(--signal);
+  }
+  .slip__hull {
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+  .slip__screw {
+    fill: var(--paper);
+  }
+  .slip__text,
+  .slip__note {
+    fill: var(--ink);
+    stroke: none;
+  }
+  .slip__text {
+    font-weight: 500;
+  }
+  .slip__text--low {
+    fill: var(--on-signal);
+  }
+  .slip__no {
+    font-weight: 700;
+  }
+  /* Below full size the names would be too small to read, so the numbers grow instead. */
+  @media (max-width: 1000px) {
+    .slip--wide .slip__text {
+      font-size: 24px;
+      transform: translateY(12px);
+    }
+    .slip--wide .slip__name {
+      display: none;
+    }
+    .slip--wide .slip__note {
+      font-size: 19px;
+    }
+  }
+  .slip__note {
+    fill: var(--ink-2);
+    letter-spacing: 0.02em;
+  }
+  .slip--stopped .slip__hull {
+    stroke-width: 1.5;
+    stroke-dasharray: 5 5;
+  }
+  .slip--small .slip__hull {
+    stroke-width: 2;
+  }
+  .slip__cable {
+    stroke: var(--blue);
+    stroke-width: 1;
+    opacity: 0;
+  }
+
+  /* The one piece of motion on the page: the parts of the main project are lowered onto the slip, once. */
+  @media (prefers-reduced-motion: no-preference) {
+    .slip--build .slip__block {
+      animation: lower 620ms cubic-bezier(0.3, 0.1, 0.2, 1) backwards;
+      animation-delay: calc(150ms + var(--i) * 110ms);
+    }
+    .slip--build .slip__cable {
+      animation: cable 780ms linear backwards;
+      animation-delay: calc(150ms + var(--i) * 110ms);
+    }
+    .slip--build .slip__screw,
+    .slip--build .slip__hull {
+      animation: seal 400ms linear 1650ms backwards;
+    }
+  }
+  @keyframes lower {
+    from {
+      transform: translateY(-110%);
+    }
+  }
+  @keyframes cable {
+    0%,
+    80% {
+      opacity: 1;
+    }
+  }
+  @keyframes seal {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

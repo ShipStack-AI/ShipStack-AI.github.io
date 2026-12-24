@@ -3,13 +3,25 @@ import { GITHUB_ORG } from '../data/modules';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const home = `${base}/`;
-const nav = [
-  ['Parts', 'parts'],
-  ['One shape', 'shape'],
-  ['Wiring', 'wiring'],
-  ['Quickstart', 'quickstart'],
-  ['Compare', 'compare'],
-] as const;
+const { area } = Astro.props as { area: 'lab' | 'kit' };
+const kit = `${base}/kit/`;
+// The lab's pages list what is on the home page. Every page of project 01 lists the sections of the kit.
+const nav: [label: string, href: string][] =
+  area === 'lab'
+    ? [
+        ['Projects', `${home}#projects`],
+        ['Demos', `${home}#demos`],
+        ['How we decide', `${home}#how`],
+        ['The kit', kit],
+      ]
+    : [
+        ['The kit', kit],
+        ['Parts', `${kit}#parts`],
+        ['One shape', `${kit}#shape`],
+        ['Wiring', `${kit}#wiring`],
+        ['Quickstart', `${kit}#quickstart`],
+        ['Compare', `${kit}#compare`],
+      ];
 ---
 
 <header class="top">
@@ -25,7 +37,7 @@ const nav = [
     </a>
     <nav aria-label="Sections">
       <ul class="nav">
-        {nav.map(([label, id]) => <li><a href={`${home}#${id}`}>{label}</a></li>)}
+        {nav.map(([label, href]) => <li><a href={href}>{label}</a></li>)}
       </ul>
     </nav>
     <div class="top__tools">
@@ -42,10 +54,10 @@ const nav = [
         <nav class="menu__panel" aria-label="Sections">
           <ol>
             {
-              nav.map(([label, id], i) => (
+              nav.map(([label, href]) => (
                 <li>
-                  <a href={`${home}#${id}`}>
-                    <span class="menu__no">§{String(i + 1).padStart(2, '0')}</span>
+                  <a href={href}>
+                    <span class="menu__no" aria-hidden="true">{href.includes('#') ? '§' : '→'}</span>
                     {label}
                   </a>
                 </li>
@@ -53,7 +65,7 @@ const nav = [
             }
             <li>
               <a href={GITHUB_ORG} rel="noopener">
-                <span class="menu__no">↗</span>GitHub
+                <span class="menu__no" aria-hidden="true">↗</span>GitHub
               </a>
             </li>
           </ol>

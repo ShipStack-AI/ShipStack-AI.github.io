@@ -1,8 +1,9 @@
 # ShipStack AI website
 
-The marketing site for [ShipStack AI](https://github.com/ShipStack-AI): backend building blocks for TypeScript that you install, read and own. **Parts, not platforms.**
+The website of [ShipStack AI](https://github.com/ShipStack-AI), a lab that builds small software products.
 
-It is a single long landing page plus one datasheet page per module (`/modules/<name>/`) and two pages with a demo (`/audit-log/` and `/webhooks/`), styled as an industrial parts catalog.
+- `/` is the lab: what it does, its projects, and how a project starts and stops.
+- `/kit/` is project 01, a kit of backend parts for TypeScript, styled as an industrial parts catalog. One datasheet page per module (`/modules/<name>/`) and two pages with a demo (`/audit-log/` and `/webhooks/`) belong to it. The kit used to be the home page, so a small script on `/` passes old links such as `/#wiring` on to `/kit/#wiring`.
 
 ## Stack
 
@@ -20,15 +21,26 @@ pnpm install
 pnpm dev            # http://localhost:4321/website/
 pnpm check          # astro check (TypeScript + .astro diagnostics)
 pnpm build          # static site in dist/
-pnpm test           # after build: checks llms.txt and llms-full.txt, and that nothing links to a private repository
+pnpm test           # after build: checks llms.txt and llms-full.txt, that nothing links to a private repository, and that every internal link and anchor resolves
 pnpm screenshots    # after build: full-page PNGs, 1440 and 390 wide, light and dark (needs Playwright)
 pnpm sync:snippets  # re-pull every module's examples/basic.ts and re-pin it (see below)
-pnpm gen:images     # re-render the OG image and icons (needs Playwright)
+pnpm gen:images     # re-render the OG image and icons (after build; needs Playwright)
 ```
 
 ## Examples
 
 [`examples/saas-api`](examples/saas-api) is a small Hono and Postgres API that uses the first eight modules together. It is its own pnpm project: the site's build, lockfile and deployment do not include it, and CI does not run it, because the module packages are not on npm yet and their repositories are private: visitors can read the example, not run it.
+
+## Projects
+
+`src/data/projects.ts` is the only place to edit. The home page, its drawing, the footer and the project list in `llms.txt` follow it.
+
+- **Add a project:** add an entry with the next number. List only projects that exist.
+- **Move it on:** change `status` to `live` or `stopped`. A stopped project needs `stoppedBecause`.
+- **Set its date:** `judgedOn: 'YYYY-MM-DD'`. While it is `null`, the site says that no date is set.
+- **Main project:** `main: true` puts it in the drawing at the top. The build fails if there is more than one.
+
+In the drawing a project is a ship and its parts are the blocks of the hull: on the slipway while it is being built, in the water when it is live. After a change to the main project, run `pnpm build && pnpm gen:images` to update the social card.
 
 ## Content and honesty
 
@@ -81,7 +93,7 @@ DATABASE_URL=postgres://postgres@%2Fvar%2Frun%2Fpostgresql/webhooks_demo \
 
 ### Images
 
-`public/og.png` (1200x630), `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `favicon-32.png` are rendered from HTML by `pnpm gen:images` (Playwright) and committed. `favicon.svg` follows the OS color scheme.
+`public/og-lab.png` (home page) and `public/og.png` (every other page), both 1200x630, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `favicon-32.png` are rendered from HTML by `pnpm gen:images` (Playwright) and committed. `favicon.svg` follows the OS color scheme.
 
 ## Design system
 
@@ -95,7 +107,7 @@ DATABASE_URL=postgres://postgres@%2Fvar%2Frun%2Fpostgresql/webhooks_demo \
 
 On screens up to 860px the wiring diagram becomes one straight run per connection, readable without scrolling, and code wraps below 560px. Wider code blocks scroll with a soft edge showing hidden content.
 
-Spacing is an 8px scale (`--s1` = 8px to `--s16` = 128px) and the page background is a visible 8px/64px grid. Motion is limited to cards lifting 4px on hover, the wiring diagram drawing in once on scroll with one event per part travelling to audit-log, and the demos on `/audit-log/` and `/webhooks/`, which play once and can be paused, stepped and replayed. Nothing loops. All of it is off under `prefers-reduced-motion`, where the demos show each end state directly. The theme follows the OS and can be toggled; the choice is kept in `localStorage`.
+Spacing is an 8px scale (`--s1` = 8px to `--s16` = 128px) and the page background is a visible 8px/64px grid. Motion is limited to the parts of the main project being lowered onto the slipway once on the home page, cards lifting 4px on hover, the wiring diagram drawing in once on scroll with one event per part travelling to audit-log, and the demos on `/audit-log/` and `/webhooks/`, which play once and can be paused, stepped and replayed. Nothing loops. All of it is off under `prefers-reduced-motion`, where the demos show each end state directly. The theme follows the OS and can be toggled; the choice is kept in `localStorage`.
 
 ## Deploy and base path
 
@@ -118,13 +130,13 @@ Set `SITE_URL` under Settings > Secrets and variables > Actions > Variables and 
 
 ```
 src/
-  components/   Hero, PartsBin, AuditBench, OneShape, Wiring, Quickstart, Compare, Principles, Header, Footer, CodeBlock, SectionHead
+  components/   Slipway (the lab's drawing), Hero, PartsBin, AuditBench, OneShape, Wiring, Quickstart, Compare, Principles, Header, Footer, CodeBlock, SectionHead
   content/      quickstart.mdx
-  data/         modules.ts (single source of truth), llms.ts, snippet-sources.json, snippets/, audit-demo.json (recorded), audit-bench.ts (demo steps), webhooks-demo.json and route-bench.ts (the same for webhooks), shiki-themes.mjs
+  data/         projects.ts (the lab's projects), modules.ts (single source of truth for the kit), llms.ts, snippet-sources.json, snippets/, audit-demo.json (recorded), audit-bench.ts (demo steps), webhooks-demo.json and route-bench.ts (the same for webhooks), shiki-themes.mjs
   layouts/      Base.astro
-  pages/        index.astro, audit-log.astro, webhooks.astro, modules/[slug].astro, 404.astro, llms.txt.ts, llms-full.txt.ts
+  pages/        index.astro (the lab), kit.astro, audit-log.astro, webhooks.astro, modules/[slug].astro, 404.astro, llms.txt.ts, llms-full.txt.ts
   styles/       global.css (tokens, primitives)
-scripts/        sync-snippets.mjs, record-audit-demo.mjs, record-webhooks-demo.mjs, check-llms.mjs, screenshots.mjs, gen-images.mjs
+scripts/        sync-snippets.mjs, record-audit-demo.mjs, record-webhooks-demo.mjs, check-llms.mjs, check-links.mjs, screenshots.mjs, gen-images.mjs
 ```
 
 ## License

@@ -1,0 +1,121 @@
+---
+title: 'Passing tests missed five defects in code our AI agents wrote. Two of the tests expected the bug'
+description: Five defects from code that AI agents wrote and tested, with the test that passed, the test that finds the bug, and what to check in your own tests.
+published: 2026-12-25
+---
+
+import CodeBlock from '../../components/CodeBlock.astro';
+import SignupOrders from '../../components/SignupOrders.astro';
+import { withoutImports } from '../../data/notes';
+import signupOld from '../../../examples/tests-that-expect-bugs/signup/old.test.ts?raw';
+import signupBetter from '../../../examples/tests-that-expect-bugs/signup/better.test.ts?raw';
+import plansOld from '../../../examples/tests-that-expect-bugs/plans/old.test.ts?raw';
+import plansBetter from '../../../examples/tests-that-expect-bugs/plans/better.test.ts?raw';
+import keysBetter from '../../../examples/tests-that-expect-bugs/keys/better.test.ts?raw';
+import migrationBetter from '../../../examples/tests-that-expect-bugs/migration/better.test.ts?raw';
+import auditBetter from '../../../examples/tests-that-expect-bugs/audit/better.test.ts?raw';
+
+AI agents wrote our backend modules and their tests. All tests passed, and the code still had the five defects below. In two of the five, a test expected the bug, so it passed because the code was wrong. In the other three, no test tried the situation.
+
+## What to do differently
+
+- **Read the assertions, not only the result.** Start with tests about something duplicate, unknown or expired. Ask who is harmed if the asserted outcome really happens. (Cases 1 and 2)
+- **Play an attack to its end, in every order.** Include every route to the same result, and check who can sign in at the end. (Case 1)
+- **Prefer a design in which the bad state cannot exist** over a check on each route. (Case 1)
+- **When a rule has several limits, test each one.** (Case 3)
+- **Test while something else is still open:** a connection during a migration, a transaction during a second write. (Cases 4 and 5)
+- **Prove every finding with a test that fails before the fix.** (All five)
+- **Review the fix as well.** In four of the five cases, the first fix was not enough. Run the attack against the current code. (Cases 1, 2, 3 and 5)
+
+The code below is new and small, not taken from our modules.
+
+## 1. The first to register got the account
+
+An attacker signs up with your address and their own password. Later you sign up too. The module kept the first password and sent you a new link. Your click on it activated the attacker's password. They could sign in, and you could not.
+
+<CodeBlock code={withoutImports(signupOld)} label="The old test expects the bug" />
+
+It looked fine because "a stranger cannot change your password" is a good rule. But the attacker always came second. A code comment and the README also said that this attack was covered.
+
+<SignupOrders />
+
+<CodeBlock code={withoutImports(signupBetter)} label="The better test tries several orders" />
+
+Our first fix closed one route, the repeated sign-up. The takeover was still possible when anyone asked for a new verification link. We found that while we prepared this note: a reviewer checked the draft by running the case against the current code.
+
+We then played every order of up to four steps that includes the attacker's sign-up. The other steps were the owner's sign-up, a new link, a password reset and a Google sign-in. In 82 of 440 orders, the attacker could sign in at the end. With the new fix, there are none.
+
+The new fix does not close routes one by one. With email verification, sign-up no longer takes a password. The person who opens the link chooses it, so there is no password to plant.
+
+The first review of that fix still found a way in: a session opened before the upgrade was accepted afterwards. Several tests had been changed in a way that hid it. A second review found no way around the new check.
+
+Do not trust an account before its email address is verified, and do not keep a password that was chosen before that.
+
+## 2. An unknown price switched the limits off
+
+A customer has an active subscription, but its price is missing from the plan list. The billing code returned no features at all. It also said `active: false`, so an app that checks that first locks the customer out.
+
+<CodeBlock code={withoutImports(plansOld)} label="The old test expects the bug" />
+
+"Grants nothing" sounds safe. But the limit is now `undefined`, and in JavaScript `used >= undefined` is always false. An app that checks its limit this way has no limit.
+
+<CodeBlock code={withoutImports(plansBetter)} label="The better test uses the limit" />
+
+The first fix returned the default plan. But a customer with a known paid plan and a newer unknown subscription still lost the paid plan. A later fix found the known plan.
+
+## 3. A test key created a permanent live key
+
+An API key may create another key, but not a stronger one. The code compared only the scopes. So a leaked test key that expires soon could create a live key that never expires, in an app that lets keys create keys.
+
+The old test tried only scopes. This one tries each limit:
+
+<CodeBlock code={withoutImports(keysBetter)} label="The missing test" />
+
+After the fix, another review found more limits. A key could act for another customer, act after it had expired, and create keys without the right to manage keys. Those are fixed too.
+
+## 4. A harmless migration broke open connections
+
+The migration added one column that may be empty. The code sent `select *`. Some clients turn it into a named prepared statement. Postgres keeps such a statement on the connection. When the columns change, it refuses to run it: `cached plan must not change result type`. With such a client, billing calls would fail during a rollout until the servers reconnect.
+
+The old tests connected only after all migrations.
+
+<CodeBlock code={withoutImports(migrationBetter)} label="The missing test" />
+
+The fix is to name the columns in the query.
+
+## 5. A write waited for its own transaction
+
+An app writes an audit entry inside its transaction. Before the commit, something in the same request writes another entry through the connection pool. The second write waits for a lock that the transaction holds. The request waits for the second write, so it never commits. Postgres reports no deadlock, because it cannot see that the app is waiting.
+
+The old tests had many writers at once. Another test wrote inside a transaction. No test did both.
+
+<CodeBlock code={withoutImports(auditBetter)} label="The missing test" />
+
+In our example, a time limit makes the second write fail with an error. Better: pass the transaction to the second write. The time limit is a safety net. In our module, bursts from several processes still lost entries after the first fix, and one write could still wait. Later fixes closed both.
+
+## Run them
+
+<CodeBlock code={run} lang="sh" label="All five cases" />
+
+Each old test passes on the bug. Each better test fails on the bug and passes on the fix. The last two cases need Postgres. [The files are public](https://github.com/ShipStack-AI/ShipStack-AI.github.io/tree/main/examples/tests-that-expect-bugs).
+
+## This is not a new discovery
+
+[A study from 2024, revised in 2026](https://arxiv.org/abs/2410.21136), looked at 24 Java repositories. Tests made by language models mainly captured what a program does, not what it should do.
+
+The first case is a kind of account pre-hijacking. [A 2022 paper](https://arxiv.org/abs/2205.10174) describes five such attacks and found at least 35 of 75 popular services open to one or more. Ours is a variant.
+
+## The limits
+
+- **AI on both sides.** AI agents wrote the code and also reviewed it. No human specialist checked it. We cannot show that the reviews were independent. For two of the five cases, our records do not say how the defect was found.
+- **No comparison.** We did not measure human reviewers. This does not show that agents are good ones.
+- **Unknown misses.** We know what was found, not what is still there. The 440 orders do not prove that there is no other way in.
+- **Chosen cases.** We picked these five from 53 defects found after the automated tests had passed, counted before the new findings in case 1. They are not typical, and "two of five" is not a rate.
+- **Nobody was harmed.** Nothing had been released. We ran the old code again and saw each of the five defects.
+
+The five defects were in parts of [our SaaS kit](../../kit/), which is not released yet.
+
+export const run = `git clone https://github.com/ShipStack-AI/ShipStack-AI.github.io
+cd ShipStack-AI.github.io/examples/tests-that-expect-bugs
+pnpm install
+DATABASE_URL=postgres://postgres@localhost:5432/postgres node run.ts`;

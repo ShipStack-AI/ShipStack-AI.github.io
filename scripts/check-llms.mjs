@@ -30,6 +30,14 @@ for (const slug of slugs) {
   }
 }
 
+// Every note is listed wherever notes are listed.
+const notes = readdirSync(new URL('notes/', dist), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+for (const id of notes) {
+  for (const list of ['llms.txt', 'notes/feed.xml', 'notes/index.html']) {
+    expect(read(list).includes(`/notes/${id}/`), `${list} does not list the note "${id}"`);
+  }
+}
+
 for (const [name, text] of Object.entries(texts)) {
   expect(text.startsWith('# ShipStack AI\n\n> '), `${name} must start with a title and a summary`);
   expect(!/\[object |<\/?(?:ol|li)\b|'\.\.\/src\//.test(text), `${name} has leftovers`);
@@ -61,4 +69,4 @@ if (problems.length > 0) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log(`llms.txt and llms-full.txt cover ${slugs.length} modules at ${root}; no links to ${hidden.length} private repositories`);
+console.log(`llms.txt and llms-full.txt cover ${slugs.length} modules at ${root}; ${notes.length} notes are listed; no links to ${hidden.length} private repositories`);

@@ -2,7 +2,7 @@
   "ci": {
     "collect": {
       "staticDistDir": "./dist",
-      "url": ["http://localhost/index.html", "http://localhost/kit/index.html", "http://localhost/modules/rate-limit/index.html", "http://localhost/notes/supabase-self-upgrade/index.html", "http://localhost/audit-log/index.html", "http://localhost/webhooks/index.html"],
+      "url": ["http://localhost/index.html", "http://localhost/kit/index.html", "http://localhost/modules/rate-limit/index.html", "http://localhost/notes/supabase-self-upgrade/index.html", "http://localhost/notes/tests-that-expect-bugs/index.html", "http://localhost/audit-log/index.html", "http://localhost/webhooks/index.html"],
       "numberOfRuns": 1,
       "settings": { "preset": "desktop" }
     },

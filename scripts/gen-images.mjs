@@ -56,19 +56,27 @@ svg { position: absolute; left: 0; bottom: 0; width: 100%; fill: none; stroke: #
 </style><body style="--w:1200px;--h:630px"><div class="f"><div class="k mono"><b>ShipStack AI</b></div>
 <h1>A lab that builds small<br>software products<b>.</b></h1>${slip}</div></body>`;
 
-// One card per note: its title, and a table in which one row is open.
+// One card per note: its title, and a drawing if the note has one here.
+const noteDrawings = {
+  // A table in which one row is open.
+  'supabase-self-upgrade': [1, 2, 3].map((y) => `<div class="r${y === 2 ? ' on' : ''}"><i></i><i></i><i></i><i></i></div>`).join(''),
+  // Five tests that passed. Two of them expected the bug.
+  'tests-that-expect-bugs': `<div class="p">${[1, 2, 3, 4, 5].map((n) => `<b class="mono${n < 3 ? ' on' : ''}">passed</b>`).join('')}</div>`,
+};
 const notesDir = join(root, 'src/content/notes');
 const noteCards = readdirSync(notesDir).map((file) => {
-  const page = join(root, 'dist/notes', file.replace(/\.mdx$/, ''), 'index.html');
+  const id = file.replace(/\.mdx$/, '');
+  const page = join(root, 'dist/notes', id, 'index.html');
   const title = readFileSync(page, 'utf8').match(/<h1[^>]*>([^<]+)<\/h1>/)[1];
-  const rows = [1, 2, 3].map((y) => `<div class="r${y === 2 ? ' on' : ''}"><i></i><i></i><i></i><i></i></div>`).join('');
-  return [`og-${file.replace(/\.mdx$/, '')}.png`, `<!doctype html><style>${css}
+  const drawing = noteDrawings[id];
+  return [`og-${id}.png`, `<!doctype html><style>${css}
 .f { position: absolute; inset: 40px; border: 1.5px solid #141414; background: rgb(244 241 234 / .6); padding: 34px 44px; }
 .k { font-size: 18px; } h1 { margin-top: 18px; font-size: 74px; line-height: .98; letter-spacing: -.05em; font-weight: 700; text-wrap: balance; }
 .t { position: absolute; left: 44px; right: 44px; bottom: 40px; border: 1.5px solid #141414; }
 .r { display: grid; grid-template-columns: 1fr 3fr 2fr 2fr; height: 38px; } .r + .r { border-top: 1.5px solid #141414; }
 .r i + i { border-left: 1.5px solid #141414; } .on { background: #FF5B1F; }
-</style><body style="--w:1200px;--h:630px"><div class="f"><div class="k mono"><b>ShipStack AI</b> / Notes</div><h1>${title}</h1><div class="t">${rows}</div></div></body>`, 1200, 630];
+.p { display: grid; grid-template-columns: repeat(5, 1fr); font-size: 20px; } .p b { padding: 22px 0; text-align: center; } .p b + b { border-left: 1.5px solid #141414; }
+</style><body style="--w:1200px;--h:630px"><div class="f"><div class="k mono"><b>ShipStack AI</b> / Notes</div><h1>${title}</h1>${drawing ? `<div class="t">${drawing}</div>` : ''}</div></body>`, 1200, 630];
 });
 
 const icon = (size) => `<!doctype html><style>${css} body{background:#F4F1EA;background-image:none;display:grid;place-items:center}</style>

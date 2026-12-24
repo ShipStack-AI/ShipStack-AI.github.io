@@ -1,0 +1,31 @@
+{
+  "name": "tests-that-expect-bugs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Five bugs that a passing test missed, and for each one a test that finds it.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "start": "node run.ts",
+    "typecheck": "tsc && tsc --customConditions first-fix && tsc --customConditions fixed"
+  },
+  "imports": {
+    "#signup": { "fixed": "./signup/fixed.ts", "default": "./signup/buggy.ts" },
+    "#plans": { "fixed": "./plans/fixed.ts", "first-fix": "./plans/first-fix.ts", "default": "./plans/buggy.ts" },
+    "#keys": { "fixed": "./keys/fixed.ts", "default": "./keys/buggy.ts" },
+    "#subscriptions": { "fixed": "./migration/fixed.ts", "default": "./migration/buggy.ts" },
+    "#audit": { "fixed": "./audit/fixed.ts", "default": "./audit/buggy.ts" }
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/pg": "8.20.0",
+    "typescript": "5.9.3"
+  }
+}

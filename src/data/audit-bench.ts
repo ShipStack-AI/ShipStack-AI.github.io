@@ -156,7 +156,7 @@ export function view(d: BenchData, c: Choice, frame: Frame | null): View {
     sql = `${statement};`;
     sqlNote = `ERROR: ${d.refused[c.attack]}`;
   } else {
-    caption = f.done ? DONE[c.attack](c) : f.phase === 2 ? 'verify() recomputes the chain from entry 1.' : 'But whoever owns the table can switch the triggers off.';
+    caption = f.done ? DONE[c.attack](c) : f.phase === 2 ? 'verify() recomputes the chain from entry 1.' : 'Whoever owns the table can switch the triggers off.';
     sql = `${disable};\n${statement};`;
     if (c.attack === 'rewrite') sqlNote = '+ new hashes for rows 3 to 5 and the chain head';
     if (c.attack === 'truncate') sqlNote = '+ the chain head moved back to entry 3';

@@ -1,7 +1,7 @@
 // Renders the static social card and touch icons into public/ with Playwright.
 // Run after changing the brand, the catalog or the main project: `pnpm build && pnpm gen:images`
 // (outputs are committed). The lab's card shows the drawing from the built home page.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,6 +56,20 @@ svg { position: absolute; left: 0; bottom: 0; width: 100%; fill: none; stroke: #
 </style><body style="--w:1200px;--h:630px"><div class="f"><div class="k mono"><b>ShipStack AI</b></div>
 <h1>A lab that builds small<br>software products<b>.</b></h1>${slip}</div></body>`;
 
+// One card per note: its title, and a table in which one row is open.
+const notesDir = join(root, 'src/content/notes');
+const noteCards = readdirSync(notesDir).map((file) => {
+  const title = readFileSync(join(notesDir, file), 'utf8').match(/^title: (.+)$/m)[1];
+  const rows = [1, 2, 3].map((y) => `<div class="r${y === 2 ? ' on' : ''}"><i></i><i></i><i></i><i></i></div>`).join('');
+  return [`og-${file.replace(/\.mdx$/, '')}.png`, `<!doctype html><style>${css}
+.f { position: absolute; inset: 40px; border: 1.5px solid #141414; background: rgb(244 241 234 / .6); padding: 34px 44px; }
+.k { font-size: 18px; } h1 { margin-top: 18px; font-size: 74px; line-height: .98; letter-spacing: -.05em; font-weight: 700; text-wrap: balance; }
+.t { position: absolute; left: 44px; right: 44px; bottom: 40px; border: 1.5px solid #141414; }
+.r { display: grid; grid-template-columns: 1fr 3fr 2fr 2fr; height: 38px; } .r + .r { border-top: 1.5px solid #141414; }
+.r i + i { border-left: 1.5px solid #141414; } .on { background: #FF5B1F; }
+</style><body style="--w:1200px;--h:630px"><div class="f"><div class="k mono"><b>ShipStack AI</b> / Notes</div><h1>${title}</h1><div class="t">${rows}</div></div></body>`, 1200, 630];
+});
+
 const icon = (size) => `<!doctype html><style>${css} body{background:#F4F1EA;background-image:none;display:grid;place-items:center}</style>
 <body style="--w:${size}px;--h:${size}px"><svg viewBox="0 0 32 32" width="${size * 0.78}" height="${size * 0.78}">
 <rect x="1" y="1" width="30" height="30" fill="none" stroke="#141414" stroke-width="2"/><rect x="7" y="7" width="18" height="5" fill="#141414"/>
@@ -67,6 +81,7 @@ try {
   for (const [name, html, w, h] of [
     ['og.png', og, 1200, 630],
     ['og-lab.png', ogLab, 1200, 630],
+    ...noteCards,
     ['apple-touch-icon.png', icon(180), 180, 180],
     ['icon-192.png', icon(192), 192, 192],
     ['icon-512.png', icon(512), 512, 512],

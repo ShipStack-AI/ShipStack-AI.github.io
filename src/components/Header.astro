@@ -12,6 +12,7 @@ const nav: [label: string, href: string][] =
         ['Projects', `${home}#projects`],
         ['Demos', `${home}#demos`],
         ['How we decide', `${home}#how`],
+        ['Notes', `${base}/notes/`],
         ['The kit', kit],
       ]
     : [
@@ -21,6 +22,7 @@ const nav: [label: string, href: string][] =
         ['Wiring', `${kit}#wiring`],
         ['Quickstart', `${kit}#quickstart`],
         ['Compare', `${kit}#compare`],
+        ['Notes', `${base}/notes/`],
       ];
 ---
 
@@ -155,6 +157,9 @@ const nav: [label: string, href: string][] =
     padding: 0;
     list-style: none;
   }
+  .nav a {
+    white-space: nowrap;
+  }
   .nav a,
   .tool {
     font-family: var(--font-mono);
@@ -257,7 +262,7 @@ const nav: [label: string, href: string][] =
     font-weight: 700;
     color: var(--signal-ink);
   }
-  @media (max-width: 900px) {
+  @media (max-width: 1040px) {
     nav:not(.menu__panel) {
       display: none;
     }

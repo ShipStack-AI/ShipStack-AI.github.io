@@ -1,0 +1,14 @@
+# Self-upgrade test
+
+The SQL from the note [13 of 64 Supabase projects let users edit their own plan, role or billing](https://shipstack-ai.github.io/notes/supabase-self-upgrade/), and the tests behind it.
+
+- `flaw.sql`, `attack.sql`: the mistake, and the request that uses it
+- `check.sql`, `functions.sql`: read-only queries for your own project
+- `fix-table.sql`, `fix-columns.sql`: the two fixes
+- `run.sh`: runs all of it on a plain Postgres, including the ways the fixes fail
+
+```sh
+PGHOST=localhost PGUSER=postgres ./run.sh
+```
+
+It needs a superuser on a server that you can throw away. It makes and drops the database `self_upgrade_test`, and leaves the roles `anon`, `authenticated` and `service_role` behind. Last run on Postgres 16.16. `setup.sql` imitates Supabase's roles, grants and `auth.uid()`; this is not a hosted Supabase project.

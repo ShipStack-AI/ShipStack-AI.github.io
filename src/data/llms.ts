@@ -43,7 +43,7 @@ const intro = `# ShipStack AI
 > ShipStack AI is a lab that builds small software products. Its first project is the SaaS kit: small backend modules for TypeScript that you install, read and own. Each one does one job, has zero runtime dependencies in its core, and keeps its data in your database. Node 22+, ESM only, MIT licensed.`;
 
 /** `root` is the absolute URL the site is served from, without a trailing slash. */
-export function llmsTxt(root: string): string {
+export function llmsTxt(root: string, notes: { id: string; data: { title: string; description: string } }[]): string {
   const list = entries.map(
     (m) => `- [${m.name}](${root}/modules/${m.slug}/): ${m.purpose} Package \`${m.pkg}\`, ${STATUS_LABEL[m.status]}.`,
   );
@@ -69,6 +69,10 @@ ${list.join('\n')}
 - [Everything in one file](${root}/llms-full.txt): how to choose, shared conventions, wiring and one example per module
 - [Quickstart](${root}/kit/#quickstart): a Hono app with sign-in and rate limiting
 ${pages.length > 0 ? `${pages.join('\n')}\n` : ''}
+## Notes
+
+${notes.map((n) => `- [${n.data.title}](${root}/notes/${n.id}/): ${n.data.description}`).join('\n')}
+
 ## Optional
 
 - [Example API](${GITHUB_ORG}/ShipStack-AI.github.io/tree/main/examples/saas-api): a Hono and Postgres app that uses several modules together

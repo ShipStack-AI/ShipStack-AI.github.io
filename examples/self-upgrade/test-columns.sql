@@ -10,6 +10,7 @@ revoke update on public.profiles from authenticated;
 grant update (display_name) on public.profiles to authenticated;
 select test.expect('if only update is fixed, new user inserts plan pro', test.as_user(:'add', :'third'), '1 row(s)') \g /dev/null
 rollback;
+grant update on public.profiles to public;
 \i fix-columns.sql
 begin;
 select test.expect('user edits own plan', test.plan_after(:'attack'), 'refused, plan free') \g /dev/null
@@ -41,5 +42,5 @@ select test.expect('through a security definer function', test.plan_after($$sele
 rollback;
 begin;
 grant update on public.profiles to public;
-select test.expect('with a grant to PUBLIC, user edits own plan', test.plan_after(:'attack'), '1 row(s), plan pro') \g /dev/null
+select test.expect('with a later grant to PUBLIC, user edits own plan', test.plan_after(:'attack'), '1 row(s), plan pro') \g /dev/null
 rollback;

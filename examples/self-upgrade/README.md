@@ -4,8 +4,11 @@ The SQL from the note [about users who can edit their own plan, role or billing]
 
 - `flaw.sql`, `attack.sql`: the mistake, and the request that uses it
 - `check.sql`, `functions.sql`: read-only queries for your own project
-- `fix-table.sql`, `fix-columns.sql`: the two fixes
-- `run.sh`: runs all of it on a plain Postgres, including the ways the fixes fail, with the automatic grants that Supabase gave before 2026, without them, and for a project that changed over
+- `fix-table-create.sql`, `fix-table-compare.sql`, `fix-table-drop.sql`: the first fix, in steps
+- `fix-columns.sql`: the second fix
+- `run.sh`: runs all of it on a plain Postgres, including the ways the fixes fail, with the automatic grants that Supabase gave before 30 May 2026, without them, and for a project that changed over
+
+The note imports these files, so the SQL it shows is the SQL that `run.sh` runs.
 
 ```sh
 PGHOST=localhost PGUSER=postgres ./run.sh

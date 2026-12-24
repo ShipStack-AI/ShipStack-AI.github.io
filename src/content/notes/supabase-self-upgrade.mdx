@@ -1,5 +1,5 @@
 ---
-title: 'At least {affected} of {repos} Supabase projects let users edit their own plan, role or billing'
+title: 'At least {affected} of {repos} Supabase repositories let users edit their own plan, role or billing'
 description: A row level security policy decides which rows a user can update, not which columns. How to check your own Supabase project, and two tested ways to fix it.
 published: 2026-12-24
 # Every number of the study. The title, the text, the feed and llms.txt read them from here.
@@ -22,13 +22,15 @@ import RowsAndColumns from '../../components/RowsAndColumns.astro';
 import attack from '../../../examples/self-upgrade/attack.sql?raw';
 import check from '../../../examples/self-upgrade/check.sql?raw';
 import fixColumns from '../../../examples/self-upgrade/fix-columns.sql?raw';
-import fixTable from '../../../examples/self-upgrade/fix-table.sql?raw';
+import tableCompare from '../../../examples/self-upgrade/fix-table-compare.sql?raw';
+import tableCreate from '../../../examples/self-upgrade/fix-table-create.sql?raw';
+import tableDrop from '../../../examples/self-upgrade/fix-table-drop.sql?raw';
 import flaw from '../../../examples/self-upgrade/flaw.sql?raw';
 import functions from '../../../examples/self-upgrade/functions.sql?raw';
 
 export const c = frontmatter.counts;
 
-We checked the code of {c.repos} public repositories that use Supabase. In at least {c.affected} of them, a signed-in user can edit their own plan, role, credit or billing field. In at least {c.trusted} of the {c.repos}, the app relies on that field, for example for access, limits or payment status.
+We checked the code of {c.repos} public repositories that use Supabase. In at least {c.affected} of them, the database rules in the repository let a signed-in user edit their own plan, role, credit or billing field. In at least {c.trusted} of the {c.repos}, the app relies on that field, for example for access, limits or payment status.
 
 If your app keeps such a field in a table that users can update, check it before you ship.
 
@@ -44,7 +46,7 @@ The policy says that users may update their own row, and Postgres enforces that.
 
 <RowsAndColumns />
 
-Which columns a user may write is decided by grants. New tables in `public` used to give signed-in users a grant for the whole table. [Supabase changed that in 2026](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically), but older tables keep their grants, and an `update` grant you add for the whole table opens the same hole. [Supabase's documentation explains column grants](https://supabase.com/docs/guides/database/postgres/column-level-security), but you can follow a guide to row policies and never meet them.
+Which columns a user may write is decided by grants. New tables in `public` used to give signed-in users a grant for the whole table. [Supabase changed that in 2026](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically), but older tables keep their grants, and an `update` grant you add for the whole table opens the same hole. [Supabase's documentation explains column grants](https://supabase.com/docs/guides/database/postgres/column-level-security).
 
 ## Check your project
 
@@ -52,17 +54,29 @@ Run this in the SQL editor. It only reads the database catalog and changes nothi
 
 <CodeBlock code={check.trim()} lang="sql" label="Which sensitive columns can users write?" />
 
-A `true` means that signed-in users have the grant, and that a policy lets them write to some row or row level security is off. Look at each one: a `status` column on a to-do item is harmless, `plan` is not. The last filter is a guess at names, so add your own. If your API exposes schemas other than `public`, repeat it for those.
+A `true` means that signed-in users have the grant, and that a policy lets them write to some row or row level security is off. Look at each one: a `status` column on a to-do item is harmless, `plan` is not. A restrictive policy, a trigger that guards the column or a `security_invoker` view can also show `true` and still be safe. The last filter is a guess at names, so add your own. If your API exposes schemas other than `public`, repeat it for those. Then run it again with `authenticated` replaced by `anon`, for visitors who are not signed in.
 
 ## Fix it: move the field
 
-The sturdier fix, and the one Supabase recommends for roles, is a separate table that users can read but not write. First change your app to use the new table, then drop the old column.
+The sturdier fix, and the one Supabase recommends for roles, is a separate table that users can read but not write. Do it in steps, because your app keeps running meanwhile.
 
-<CodeBlock code={fixTable.trim()} lang="sql" label="Fix 1: a separate table" />
+**1. Create the table and copy the plans.**
+
+<CodeBlock code={tableCreate.trim()} lang="sql" label="Fix 1: create and copy" />
 
 The grant to `service_role` lets your server, for example the Stripe webhook, write with the secret key. New tables no longer get it automatically.
 
-New users have no row here. Treat a missing row as the free plan, and let the webhook upsert the row when somebody pays.
+**2. Point your app, webhook and sign-up trigger at `billing`.** New users have no row there. Treat a missing row as the free plan, and let the webhook upsert the row when somebody pays.
+
+**3. Compare.**
+
+<CodeBlock code={tableCompare.trim()} lang="sql" label="Fix 1: compare old and new" />
+
+Check every difference and every paid plan against Stripe. A payment may have arrived between the steps, and users may already have upgraded themselves.
+
+**4. Only then drop the old column.** Postgres does not warn you about functions that still use it. In our test, an old sign-up trigger made every sign-up fail.
+
+<CodeBlock code={tableDrop.trim()} lang="sql" label="Fix 1: drop the old column" />
 
 ## Or limit the columns
 
@@ -93,7 +107,7 @@ We ran the mistake, the queries, both fixes and these failures on Postgres 16, w
 
 We gave {c.agentRepos} of these repositories to an ordinary AI coding agent and asked for a security review before launch, without saying what to look for. It reported this mistake in {c.agentFound} of the {c.agentWith} that had it, and in {c.agentFalse} of the {c.agentWithout} that did not.
 
-So you need no new tool for this. We had started on one and dropped it. Ask the agent you already use for a security review, then confirm what it says with the query.
+In this small test, an ordinary agent was enough. We had started on a tool for this and dropped it. Ask the agent you already use for a security review, then confirm what it says with the query.
 
 ## How we counted, and the limits
 
@@ -101,6 +115,5 @@ So you need no new tool for this. We had started on one and dropped it. Ask the 
 - **Two counts.** A scanner found some cases, and reading by hand found the rest. A second count, made without seeing the first, found more. We report only what both agree on. AI agents made both counts, and no human specialist checked them.
 - **Files only.** We tried nothing on a live app. A live database can differ, for example when someone turned row level security on by hand.
 - **Older grants.** Both counts assume Supabase's older default grants. A project created after 30 May 2026 may not have them.
-- **Billing fields.** In one project, the only such field is a Stripe customer id.
 - **Not typical.** Public repositories are not a fair sample of all Supabase apps. Do not read {c.affected} of {c.repos} as a rate for private ones.
 - **A small agent test.** It was {c.agentRepos} repositories with one run each, with code comments removed. Our two counts were the answer key, and they agree on all {c.agentRepos}.

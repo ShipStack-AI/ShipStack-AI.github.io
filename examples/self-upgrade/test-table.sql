@@ -1,7 +1,9 @@
 \set ON_ERROR_STOP on
 \set QUIET on
 select :'defaults' = 'old' as is_old \gset
-\i fix-table.sql
+\i fix-table-create.sql
+\i fix-table-drop.sql
+\set functions `sed 's/;$//' functions.sql`
 \set edit 'update public.billing set plan = ''pro'' where user_id = auth.uid()'
 \set add 'insert into public.billing (user_id, plan) values (auth.uid(), ''pro'')'
 \set upsert 'insert into public.billing (user_id, plan) values (auth.uid(), ''pro'') on conflict (user_id) do update set plan = excluded.plan'
@@ -60,9 +62,17 @@ begin
   insert into public.billing (user_id, plan) values (new.id, coalesce(new.raw_user_meta_data ->> 'plan', 'free'));
   return new;
 end $$;
+revoke execute on function public.handle_new_user() from public;
+create schema app;
+create function app.for_anon() returns void language sql security definer as 'select';
+revoke execute on function app.for_anon() from public;
+grant execute on function app.for_anon() to anon;
+create function app.for_server() returns void language sql security definer as 'select';
+revoke execute on function app.for_server() from public;
+create function auth.internal() returns void language sql security definer as 'select';
 create trigger on_signup after insert on auth.users for each row execute function public.handle_new_user();
 insert into auth.users values ('44444444-4444-4444-4444-444444444444', '{"plan": "pro"}');
 select test.expect('sign-up trigger that copies user metadata, plan is', (select plan from public.billing where user_id::text ~ '^4'), 'pro') \g /dev/null
-\echo the function list:
-\i functions.sql
+select test.expect('the function list finds the closed trigger and the one for anon',
+  (select string_agg(function_name::text, ' ' order by function_name::text) from (:functions) f), 'app.for_anon() handle_new_user()') \g /dev/null
 rollback;

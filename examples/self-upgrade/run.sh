@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 db=self_upgrade_test
 clean() { sed -E 's/^psql:.*NOTICE:  //; s/^NOTICE:  //'; }
 for defaults in old changed new; do
-for test in flaw table columns; do
+for test in flaw table sequence columns; do
   dropdb --if-exists "$db" 2>/dev/null
   createdb "$db"
   psql -qX -d "$db" -v defaults="$defaults" -f setup.sql 2>&1 | clean

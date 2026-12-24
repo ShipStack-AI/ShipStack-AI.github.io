@@ -6,7 +6,7 @@ create table public.billing (
 );
 
 alter table public.billing enable row level security;
-revoke all on public.billing from anon, authenticated;
+revoke all on public.billing from public, anon, authenticated;
 grant select on public.billing to authenticated;
 grant select, insert, update, delete on public.billing to service_role;
 
@@ -15,7 +15,5 @@ create policy "Users read their own billing" on public.billing
 
 insert into public.billing (user_id, plan)
   select id, plan from public.profiles;
-
-alter table public.profiles drop column plan;
 
 commit;

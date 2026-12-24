@@ -17,3 +17,16 @@ rollback;
 begin transaction read only;
 \i check.sql
 rollback;
+\set check `sed 's/;$//' check.sql`
+\set check_anon `sed 's/;$//; s/authenticated/anon/g' check.sql`
+begin;
+select test.expect('the check for anon, with no policy for anon', (select bool_or(can_update)::text from (:check_anon) c), 'false') \g /dev/null
+grant update on public.profiles to anon;
+create policy "Everyone updates" on public.profiles for update using (true);
+select test.expect('the check for anon, with a policy for everyone', (select bool_or(can_update)::text from (:check_anon) c), 'true') \g /dev/null
+rollback;
+begin;
+create policy "Never" on public.profiles as restrictive for update using (false);
+select test.expect('with a restrictive policy, user edits own plan', test.plan_after(:'attack'), '0 row(s), plan free') \g /dev/null
+select test.expect('the check still says', (select bool_or(can_update)::text from (:check) c), 'true') \g /dev/null
+rollback;

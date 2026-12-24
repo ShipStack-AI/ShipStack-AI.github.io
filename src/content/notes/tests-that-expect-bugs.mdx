@@ -1,5 +1,5 @@
 ---
-title: 'Passing tests missed five defects in our AI-written code. Two of the tests expected the bug'
+title: 'Passing tests missed five defects in code our AI agents wrote. Two of the tests expected the bug'
 description: Five defects from code that AI agents wrote and tested, with the test that passed, the test that finds the bug, and what to check in your own tests.
 published: 2026-12-25
 ---
@@ -24,7 +24,7 @@ AI agents wrote our backend modules and their tests. All tests passed, and the c
 - **When a rule has several limits, test each one.** (Case 3)
 - **Test while something else is still open:** a connection during a migration, a transaction during a second write. (Cases 4 and 5)
 - **Prove every finding with a test that fails before the fix.** Otherwise you do not know that the test can see the bug. (All five)
-- **Review the fix as well.** In cases 2, 3 and 5, the first fix was not enough. (Cases 2, 3 and 5)
+- **Review the fix as well.** The first fix was often not enough. (Cases 2, 3 and 5)
 
 The code below is new and small. It shows how each defect works and is not the code of our modules.
 
@@ -92,7 +92,7 @@ For each case, the script shows that the old test passes on the bug, that the be
 
 ## This is not a new discovery
 
-[A 2024 study of 24 Java repositories](https://arxiv.org/abs/2410.21136) found that tests made by language models mainly capture what a program does, not what it should do. That is our second case in one sentence.
+[A study from 2024, revised in 2026](https://arxiv.org/abs/2410.21136), looked at 24 Java repositories. It found that tests made by language models mainly capture what a program does, not what it should do. Our first two cases look like that.
 
 The first case belongs to a known family, account pre-hijacking. [A 2022 paper](https://arxiv.org/abs/2205.10174) describes five such attacks and found at least 35 of 75 popular services open to one or more. Ours is a variant: the address was verified, but the click confirmed a stranger's password.
 

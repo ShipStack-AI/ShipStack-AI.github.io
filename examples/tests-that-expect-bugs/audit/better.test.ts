@@ -13,7 +13,10 @@ test('a second write is refused while our own transaction is open', async () => 
     await transaction.query('begin');
     await record(transaction, 'acme', 'refund approved');
 
-    const second = record(pool, 'acme', 'email sent').then(() => 'stored', (error) => error.code);
+    const second = record(pool, 'acme', 'email sent').then(
+      () => 'stored',
+      (error) => error.code,
+    );
     const answer = await Promise.race([second, delay(3000, 'still waiting')]);
     assert.equal(answer, '55P03'); // Postgres: lock not available
 

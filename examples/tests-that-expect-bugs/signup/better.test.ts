@@ -3,7 +3,12 @@ import test from 'node:test';
 import { createAuth } from '#signup';
 
 const email = 'ana@example.com';
-for (const steps of [['owner', 'attacker'], ['attacker', 'owner'], ['attacker', 'owner', 'resend']]) {
+const orders = [
+  ['owner', 'attacker'],
+  ['attacker', 'owner'],
+  ['attacker', 'owner', 'resend'],
+];
+for (const steps of orders) {
   test(`the owner gets the account after: ${steps.join(', ')}`, () => {
     const mailbox: string[] = [];
     const auth = createAuth((_to, token) => mailbox.push(token));
@@ -17,6 +22,6 @@ for (const steps of [['owner', 'attacker'], ['attacker', 'owner'], ['attacker', 
 
     assert.equal(auth.signIn(email, 'attacker password'), false, 'the attacker is in');
     assert.equal(auth.signIn(email, 'owner password'), true, 'the owner is locked out');
-    assert.equal(auth.signIn('unknown', undefined as never), false, 'an unknown address is in');
+    assert.equal(auth.signIn('unknown', undefined as never), false, 'a stranger is in');
   });
 }

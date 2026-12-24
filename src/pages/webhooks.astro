@@ -1,0 +1,708 @@
+---
+import CodeBlock from '../components/CodeBlock.astro';
+import RouteBench from '../components/RouteBench.astro';
+import SectionHead from '../components/SectionHead.astro';
+import { modules, STATUS_LABEL } from '../data/modules';
+import { duration } from '../data/route-bench';
+import demo from '../data/webhooks-demo.json';
+import Base from '../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const m = modules.find((x) => x.slug === 'webhooks')!;
+const ref = demo.ref.slice(0, 7);
+const jobsRef = demo.jobsRef.slice(0, 7);
+const total = duration(demo.schedule.totalMs);
+
+const about: Record<string, string> = {
+  'http://169.254.169.254/latest/meta-data/': 'Cloud metadata over plain http',
+  'https://2130706433/': '127.0.0.1 as one number',
+  'https://0x7f000001/': '127.0.0.1 in hex',
+  'https://0177.0.0.1/': '127.0.0.1 with an octal part',
+  'https://127.1/': '127.0.0.1, short form',
+  'https://[::ffff:7f00:1]/': '127.0.0.1 inside an IPv6 address',
+  'https://metadata.google.internal/': 'A metadata host name',
+  'https://user:pw@hooks.customer.example/': 'A user name and password in the URL',
+};
+
+const { signing, receiving } = demo;
+const rawRequest = [
+  'POST /hooks HTTP/1.1',
+  'host: hooks.customer.example',
+  ...Object.entries(signing.headers).map(([k, v]) => `${k}: ${v}`),
+  '',
+  signing.body,
+].join('\n');
+type Check = { ok: boolean; message?: string };
+const checks: [string, Check][] = [
+  ['The request as sent', signing.checks.genuine],
+  ['The amount changed from 4800 to 48', signing.checks.edited],
+  ['Signed with another secret', signing.checks.otherSecret],
+  ['The same request, 301 seconds later', signing.checks.late],
+  ['The same request, 240 seconds later', signing.checks.replayed],
+];
+
+const after = (n: number) => duration(demo.schedule.attempts.slice(0, n).reduce((sum, a) => sum + ((a as { retryInMs?: number }).retryInMs ?? 0), 0));
+
+const rotation = [
+  ['Make a new secret', 'generateSecret() returns one. Give it to the customer the same way as the first.', ''],
+  ['The customer accepts both', 'They pass both secrets to verify(), or do the same in their own library, and skip ids they have already handled. Do not go on before that works.', ''],
+  ['Add a second endpoint', 'Same URL, events and tenant, with the new secret. From now on each message arrives twice with the same webhook-id.', 'overlap'],
+  ['Wait for the old retries', `Messages sent before the second endpoint existed retry only on the old one. With the default schedule the last retry comes ${total} after the first attempt, plus any delay in your queue.`, ''],
+  ['Switch the old endpoint off', 'Set disabled: true. Retries still waiting on it are skipped, not sent.', 'waiting'],
+  ['The customer drops the old secret', 'Deliveries keep passing with only the new one.', 'after'],
+] as const;
+const received = (step: string) => demo.rotation.find((r) => r.step === step)!;
+const proof: Record<string, string> = {
+  overlap: received('overlap').received!.map((r) => `${r.id} ${r.ok ? 'accepted by verify()' : 'refused'}`).join('\n'),
+  waiting: `new endpoint: ${received('waiting').results![0]}\nold endpoint: ${received('waiting').results![1]}`,
+  after: received('after').received!.map((r) => `${r.id} ${r.ok ? 'accepted by verify()' : 'refused'}`).join('\n'),
+};
+
+const checked = '24 December 2026';
+const cols = ['ShipStack webhooks', 'Svix', 'Hookdeck Outpost'];
+const rows: { k: string; v: string[] }[] = [
+  {
+    k: 'What you run',
+    v: [
+      'Nothing extra if you already have Node.js and Postgres: a library in your app, with a queue such as our jobs part',
+      'Nothing with their hosted service. Self-hosted: their server and PostgreSQL, Redis optional',
+      'Nothing with their managed service. Self-hosted: their binary or container, Redis, PostgreSQL and a message queue',
+    ],
+  },
+  {
+    k: 'Pages for your customers',
+    v: ['None', 'Consumer portal, also embeddable', 'Tenant user portal'],
+  },
+  {
+    k: 'Private addresses',
+    v: ['Refused, as recorded above', 'Blocked by default in the self-hosted server', 'Not compared'],
+  },
+  {
+    k: 'Default retries',
+    v: [`5 attempts in ${total}`, '8 attempts, the last ones 10 hours apart', 'Automatic, with a schedule you can set'],
+  },
+  {
+    k: 'Changing a secret',
+    v: ['By hand, with a second endpoint', 'Built in', 'Built in'],
+  },
+  {
+    k: 'Where events can go',
+    v: ['HTTPS endpoints', 'Not compared', 'HTTPS endpoints, and queues such as SQS, Kafka and Pub/Sub'],
+  },
+  {
+    k: 'Price and license',
+    v: [
+      'MIT. You run the app and the database',
+      'Server under MIT. Hosted: free up to 50,000 messages a month, then from $20 a month',
+      'Apache 2.0. Managed: first 50,000 events free, then $10 per million',
+    ],
+  },
+];
+
+const limits = [
+  ['It checks the address, not what is behind it.', 'A public server can pass a request on to anywhere, including back into your network. Your own public addresses and every port on a public host are allowed. Add egress rules to your network.'],
+  ['Your own transport is your own risk.', 'If you pass a custom transport, it has to connect to the checked address itself. The guard cannot do that for it.'],
+  ['A blocked delivery is lost.', 'It is logged and never retried, even if the private DNS answer was a short mistake. Send the event again under a new id.'],
+  ['The attempt log needs care.', 'It keeps the first 1 KB of each response and says when a name resolved to a private address. Decide what of that a customer may see. Nothing deletes old attempts.'],
+  ['Secrets are stored as plain text.', 'Signing needs them. Protect the table, or encrypt the column yourself.'],
+  ['Calls by id do not check the tenant.', 'getEndpoint, updateEndpoint, deleteEndpoint and listAttempts take any id. Load the endpoint and compare its tenant first.'],
+  ['Without a queue, send() waits for the retries.', `That can take ${total} and ends with the process. Use a queue in production.`],
+  ['A failed enqueue is not repaired by sending again.', 'The message is already stored, so the same id counts as a duplicate and is not queued. Use a new id.'],
+  ['Order is not guaranteed.', 'Messages can arrive out of order or twice. Receivers have to skip ids they know.'],
+  ['There is no interface.', 'No portal, no replay button, no automatic switch-off for dead endpoints and no rate limit per endpoint.'],
+];
+---
+
+<Base
+  title="webhooks: check where a customer’s URL leads · ShipStack AI"
+  ogTitle="Your customer picks the URL. Check where it leads."
+  description="Send signed webhooks from your own TypeScript app. Point an endpoint at a private address in the demo and see what the module refuses, and what it does not."
+>
+  <section class="hero wrap" aria-labelledby="wh-title">
+    <p class="hero__id">
+      <span class="hero__no">{m.part}</span>
+      <span class:list={['chip', `chip--${m.status}`]}>{STATUS_LABEL[m.status]}</span>
+    </p>
+    <h1 id="wh-title">Your customer picks the URL. Check where it leads<span class="dot">.</span></h1>
+    <div class="hero__text">
+      <p class="hero__sub">
+        webhooks sends signed events from your own app. An address can lead back into your network, so it is checked
+        before each attempt. Try seven addresses. One of them still gets in.
+      </p>
+      <div class="hero__cta">
+        <a class="btn btn--signal" href="#bench" data-run-bench>Run the demo</a>
+        <a class="btn" href={`${base}/modules/${m.slug}/`}>Datasheet</a>
+      </div>
+    </div>
+    <p class="hero__status">
+      <strong>There is nothing to install yet.</strong> The package is not on npm and its repository is not public. It
+      is v0.1 and has had no independent security audit.
+    </p>
+    <div class="hero__bench" id="bench" role="region" aria-label="Route demo">
+      <RouteBench />
+      <noscript><RouteBench still /></noscript>
+      <p class="hero__note">
+        Recorded from the module at commit {ref} with its default options, in a closed test network with its own DNS and
+        HTTPS servers. The clock was moved forward for the retries. Hosts and customers are made up.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="spell-title">
+    <div class="wrap">
+      <SectionHead no="01" kicker="At registration" title="Refused before anything is stored." id="spell-title">
+        An IP address can be written in ways that a simple text filter misses. <code>createEndpoint()</code> threw an
+        error for each of these.
+      </SectionHead>
+      <ul class="spell" role="list">
+        {
+          demo.spellings.map((s) => (
+            <li>
+              <code class="spell__url">{s.url}</code>
+              <span class="spell__about">{about[s.url]}</span>
+              <span class="spell__out">
+                <strong>Refused</strong> <code>{s.code}</code>
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="after">
+        Host names are only looked up at delivery. That is why the private name in the demo can be registered and is
+        refused later. If a name has several addresses, one private address is enough to refuse it.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="sign-title">
+    <div class="wrap">
+      <SectionHead no="02" kicker="Signatures" title="The receiver can tell it was you." id="sign-title">
+        Each request is signed the way the <a href="https://www.standardwebhooks.com/" rel="noopener">Standard Webhooks</a> spec
+        describes, so customers can check it with <code>verify()</code> or any library for that spec.
+      </SectionHead>
+      <div class="sign">
+        <div class="sign__col">
+          <figure class="raw">
+            <figcaption class="label">What the customer received</figcaption>
+            <pre tabindex="0" role="region" aria-label="Received request">{rawRequest}</pre>
+          </figure>
+          <CodeBlock code={receiving.code.trimEnd()} label="receive.ts" wrap note={`Run as shown against webhooks@${ref}.`} />
+        </div>
+        <div>
+          <h3>What verify() said</h3>
+          <dl class="checks">
+            {
+              checks.map(([k, c]) => (
+                <div data-ok={c.ok ? '' : undefined}>
+                  <dt>{k}</dt>
+                  <dd>
+                    <strong>{c.ok ? 'Accepted' : 'Refused'}</strong>
+                    {c.message && <span>{c.message}</span>}
+                  </dd>
+                </div>
+              ))
+            }
+          </dl>
+          <p class="aside">
+            Within five minutes a copied request still passes, as the last line shows. The signature cannot tell a copy
+            from the original, so the receiver has to remember the ids it has handled.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="retry-title">
+    <div class="wrap">
+      <SectionHead no="03" kicker="Retries" title="Five attempts, then it stops." id="retry-title">
+        Any 2xx answer counts as delivered. After anything else, including a timeout after 10 seconds, the next attempt is
+        scheduled. This server answered 503 every time.
+      </SectionHead>
+      <ol class="tries" role="list">
+        {
+          demo.schedule.attempts.map((a, i) => (
+            <li>
+              <span class="tries__no">Attempt {a.attempt}</span>
+              <strong>{i ? `after ${after(i)}` : 'at once'}</strong>
+              <span class="tries__out">{a.responseStatus}, {a.status}</span>
+            </li>
+          ))
+        }
+      </ol>
+      <div class="queue">
+        <CodeBlock code={demo.viaJobs.code.trimEnd()} label="start-webhooks.ts" wrap note={`Run as shown against webhooks@${ref} and jobs@${jobsRef} on Postgres 16.`} />
+        <div class="queue__text">
+          <h3>Retries wait in your Postgres</h3>
+          <p>
+            Hand the module a queue and <code>send()</code> returns once the deliveries are queued. The jobs part keeps
+            them in Postgres, so they survive a restart. You need its database schema and the tables of webhooks first.
+          </p>
+          <dl class="checks">
+            {
+              demo.viaJobs.attempts.map((a) => (
+                <div data-ok={a.status === 'success' ? '' : undefined}>
+                  <dt>Attempt {a.attempt}</dt>
+                  <dd>
+                    <strong>{a.responseStatus}</strong>
+                    <span>{a.status}</span>
+                  </dd>
+                </div>
+              ))
+            }
+          </dl>
+          <p class="aside">
+            From one run of this file on a real clock. Both attempts carried the same <code>webhook-id</code> and a fresh
+            signature.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="rot-title">
+    <div class="wrap">
+      <SectionHead no="04" kicker="Secret rotation" title="Changing a secret takes six steps." id="rot-title">
+        The module signs each delivery with one secret, and an endpoint’s secret cannot be changed. <code>verify()</code>
+        accepts several, so a second endpoint gets you there without a gap.
+      </SectionHead>
+      <ol class="rot" role="list">
+        {
+          rotation.map(([title, body, step], i) => (
+            <li>
+              <span class="rot__no" aria-hidden="true">{i + 1}</span>
+              <div>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </div>
+              {step ? (
+                <pre><span class="visually-hidden">Recorded: </span>{proof[step]}</pre>
+              ) : (
+                <span />
+              )}
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="cmp-title">
+    <div class="wrap">
+      <SectionHead no="05" kicker="Alternatives" title="When something else fits better." id="cmp-title">
+        If your customers should manage their own endpoints and replay events, take Svix or Outpost: both come with a
+        portal and this module has none. The same goes if you want someone else to run it, or need to deliver to queues.
+      </SectionHead>
+      <div class="cmp">
+        <table>
+          <caption class="visually-hidden">webhooks compared with Svix and Hookdeck Outpost</caption>
+          <thead>
+            <tr>
+              <td></td>
+              {cols.map((c) => <th scope="col">{c}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((r) => (
+                <tr>
+                  <th scope="row">{r.k}</th>
+                  {r.v.map((v, i) => <td data-col={cols[i]}>{v}</td>)}
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="sources">
+        Checked on {checked} on their own pages: Svix <a href="https://www.svix.com/pricing/" rel="noopener">pricing</a>,
+        <a href="https://docs.svix.com/retries" rel="noopener">retries</a> and
+        <a href="https://github.com/svix/svix-webhooks" rel="noopener">server README</a>; Outpost
+        <a href="https://hookdeck.com/outpost/pricing" rel="noopener">pricing</a>,
+        <a href="https://hookdeck.com/docs/outpost/overview" rel="noopener">docs</a> and
+        <a href="https://github.com/hookdeck/outpost" rel="noopener">README</a>. We have not tested either.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="limits-title">
+    <div class="wrap">
+      <SectionHead no="06" kicker="Limits" title="Know this before you rely on it." id="limits-title" />
+      <dl class="limits">
+        {limits.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <p class="end">
+        webhooks is one of {modules.length} parts. See its <a href={`${base}/modules/${m.slug}/`}>datasheet</a>, how the
+        parts <a href={`${base}/#wiring`}>plug together</a>, or <a href={`${base}/#parts`}>the whole catalog</a>.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--s3) var(--s8);
+    align-items: end;
+    padding-block: var(--s4) var(--s10);
+  }
+  .hero__id {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    max-width: none;
+  }
+  .hero__no {
+    padding: 2px 6px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  h1 {
+    font-size: clamp(2.5rem, 5.2vw, 4.5rem);
+    line-height: 0.96;
+    letter-spacing: -0.05em;
+  }
+  .dot {
+    color: var(--signal);
+  }
+  .hero__text {
+    display: grid;
+    gap: var(--s3);
+  }
+  .hero__sub {
+    max-width: 46ch;
+    font-size: 1.125rem;
+    color: var(--ink-2);
+  }
+  .hero__cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+  .hero__status {
+    grid-column: 1 / -1;
+    max-width: none;
+    padding: 12px var(--s2);
+    border: 1.5px dashed var(--ink-3);
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .hero__status strong {
+    color: var(--ink);
+  }
+  .hero__bench {
+    grid-column: 1 / -1;
+    min-width: 0;
+    margin-top: var(--s2);
+    scroll-margin-top: var(--s10);
+  }
+  .hero__note {
+    max-width: 90ch;
+    margin-top: var(--s2);
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+
+  h3 {
+    font-size: 1.375rem;
+  }
+  .aside,
+  .after {
+    max-width: 64ch;
+    margin-top: var(--s2);
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+
+  .spell {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--ink);
+  }
+  .spell li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2px var(--s2);
+    align-items: baseline;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .spell__url {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .spell__about {
+    color: var(--ink-2);
+  }
+  .spell__out code {
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .sign,
+  .queue {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--s4) var(--s6);
+    align-items: start;
+  }
+  .sign__col {
+    display: grid;
+    gap: var(--s4);
+    min-width: 0;
+  }
+  .raw {
+    margin: 0;
+    min-width: 0;
+    border: 1.5px dashed var(--ink);
+    background: var(--paper);
+  }
+  .raw figcaption {
+    padding: 12px var(--s2) 0;
+  }
+  .raw pre {
+    margin: 0;
+    padding: 12px var(--s2) var(--s2);
+    font-size: 0.8125rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .checks {
+    margin: var(--s2) 0 0;
+    border-top: 2px solid var(--ink);
+  }
+  .checks div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .checks dt {
+    font-size: 0.9375rem;
+  }
+  .checks dd {
+    margin: 0;
+    display: grid;
+  }
+  .checks dd span {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+
+  .tries {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin: 0 0 var(--s6);
+    padding: 0;
+    list-style: none;
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+  }
+  .tries li {
+    display: grid;
+    gap: 4px;
+    padding: var(--s2);
+  }
+  .tries li + li {
+    border-left: 1px solid var(--line-strong);
+  }
+  .tries strong {
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .tries__no,
+  .tries__out {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .queue__text p {
+    margin-top: var(--s1);
+    color: var(--ink-2);
+  }
+
+  .rot {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--ink);
+  }
+  .rot li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--s1) var(--s3);
+    align-items: start;
+    padding: var(--s3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .rot__no {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .rot p {
+    margin-top: 4px;
+    max-width: 58ch;
+    color: var(--ink-2);
+  }
+  .rot pre {
+    margin: 0;
+    padding: 12px var(--s2);
+    border: 1px solid var(--line-strong);
+    background: var(--paper);
+    font-size: 0.8125rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  th,
+  td {
+    padding: 14px var(--s2);
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+  }
+  thead :is(th, td) {
+    border-bottom: 1px solid var(--line-strong);
+  }
+  tbody th {
+    padding-left: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .cmp {
+    border-top: 2px solid var(--ink);
+    background: var(--paper);
+  }
+  .cmp thead th {
+    font-size: 1.125rem;
+    letter-spacing: -0.02em;
+  }
+  .cmp td {
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .cmp td:nth-child(2) {
+    color: var(--ink);
+    background: var(--paper-2);
+  }
+  .sources {
+    max-width: 76ch;
+    margin-top: var(--s3);
+    font-size: 0.875rem;
+    color: var(--ink-3);
+  }
+
+  .limits {
+    margin: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .limits div {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--s1) var(--s4);
+    padding: var(--s2) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .limits dt {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .limits dd {
+    margin: 0;
+    max-width: 60ch;
+    color: var(--ink-2);
+  }
+  .end {
+    margin-top: var(--s5);
+    max-width: 60ch;
+  }
+
+  @media (max-width: 1080px) {
+    .hero,
+    .sign,
+    .queue {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* Small screens: one block per row, every answer labelled. */
+  @media (max-width: 760px) {
+    table,
+    tbody,
+    tr,
+    tbody th,
+    td {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tbody tr {
+      padding: var(--s2) 0;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    tbody th {
+      padding: 0 0 var(--s1);
+      border: 0;
+      font-size: 1.0625rem;
+    }
+    td {
+      display: grid;
+      grid-template-columns: 11ch minmax(0, 1fr);
+      gap: 0 12px;
+      padding: 10px 12px;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+    td::before {
+      content: attr(data-col);
+      font-size: 0.8125rem;
+      color: var(--ink-3);
+    }
+    .spell li,
+    .limits div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tries {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tries li {
+      grid-template-columns: 10ch minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+    .tries li + li {
+      border-left: 0;
+      border-top: 1px solid var(--line-strong);
+    }
+    .tries strong {
+      font-size: 1rem;
+    }
+    .rot li {
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 12px;
+    }
+    .rot pre {
+      grid-column: 2;
+    }
+  }
+</style>

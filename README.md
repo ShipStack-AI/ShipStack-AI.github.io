@@ -2,14 +2,14 @@
 
 The marketing site for [ShipStack AI](https://github.com/ShipStack-AI): backend building blocks for TypeScript that you install, read and own. **Parts, not platforms.**
 
-It is a single long landing page plus one datasheet page per module (`/modules/<name>/`) and a page about audit-log with a demo (`/audit-log/`), styled as an industrial parts catalog.
+It is a single long landing page plus one datasheet page per module (`/modules/<name>/`) and two pages with a demo (`/audit-log/` and `/webhooks/`), styled as an industrial parts catalog.
 
 ## Stack
 
 - [Astro 5](https://astro.build) static output, MDX for long-form content, Shiki for highlighting (two custom themes in `src/data/shiki-themes.mjs`).
 - Hand-written CSS with custom properties. No Tailwind, no UI framework.
 - Fonts (Space Grotesk, JetBrains Mono) are self-hosted from `@fontsource-variable`, latin subset only. The site makes no third-party requests and sets no cookies.
-- About 2.5 KB of inline JS: theme toggle, tab switcher, copy buttons, closing the mobile menu and the wiring diagram draw-in. `/audit-log/` adds the script of its demo. Everything is readable without JS (the mobile menu is a native `<details>`, the demo shows its finished run).
+- About 2.5 KB of inline JS: theme toggle, tab switcher, copy buttons, closing the mobile menu and the wiring diagram draw-in. `/audit-log/` and `/webhooks/` add the script of their demo. Everything is readable without JS (the mobile menu is a native `<details>`, the demo shows its finished run).
 
 ## Develop
 
@@ -70,6 +70,15 @@ DATABASE_URL=postgres://localhost/audit_demo node scripts/record-audit-demo.mjs 
 
 Clock and ids are fixed, so the same commit always gives the same file. Facts about other products on that page carry the date they were checked.
 
+### The webhooks demo
+
+`/webhooks/` works the same way: `src/data/webhooks-demo.json` holds what the webhooks and jobs modules did in a closed test network, with their default options, and `examples/webhooks/` holds the three files shown on the page, which run in the same recording. Recording needs Linux, root, openssl and python3, because the script makes its own network namespace with a DNS server and HTTPS servers, and a Postgres that is reachable through a unix socket:
+
+```sh
+DATABASE_URL=postgres://postgres@%2Fvar%2Frun%2Fpostgresql/webhooks_demo \
+  node scripts/record-webhooks-demo.mjs /path/to/webhooks /path/to/jobs
+```
+
 ### Images
 
 `public/og.png` (1200x630), `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `favicon-32.png` are rendered from HTML by `pnpm gen:images` (Playwright) and committed. `favicon.svg` follows the OS color scheme.
@@ -86,7 +95,7 @@ Clock and ids are fixed, so the same commit always gives the same file. Facts ab
 
 On screens up to 860px the wiring diagram becomes one straight run per connection, readable without scrolling, and code wraps below 560px. Wider code blocks scroll with a soft edge showing hidden content.
 
-Spacing is an 8px scale (`--s1` = 8px to `--s16` = 128px) and the page background is a visible 8px/64px grid. Motion is limited to cards lifting 4px on hover, the wiring diagram drawing in once on scroll with one event per part travelling to audit-log, and the audit-log demo, which plays once and can be paused, stepped and replayed. Nothing loops. All of it is off under `prefers-reduced-motion`, where the demo shows each end state directly. The theme follows the OS and can be toggled; the choice is kept in `localStorage`.
+Spacing is an 8px scale (`--s1` = 8px to `--s16` = 128px) and the page background is a visible 8px/64px grid. Motion is limited to cards lifting 4px on hover, the wiring diagram drawing in once on scroll with one event per part travelling to audit-log, and the demos on `/audit-log/` and `/webhooks/`, which play once and can be paused, stepped and replayed. Nothing loops. All of it is off under `prefers-reduced-motion`, where the demos show each end state directly. The theme follows the OS and can be toggled; the choice is kept in `localStorage`.
 
 ## Deploy and base path
 
@@ -111,11 +120,11 @@ Set `SITE_URL` under Settings > Secrets and variables > Actions > Variables and 
 src/
   components/   Hero, PartsBin, AuditBench, OneShape, Wiring, Quickstart, Compare, Principles, Header, Footer, CodeBlock, SectionHead
   content/      quickstart.mdx
-  data/         modules.ts (single source of truth), llms.ts, snippet-sources.json, snippets/, audit-demo.json (recorded), audit-bench.ts (demo steps), shiki-themes.mjs
+  data/         modules.ts (single source of truth), llms.ts, snippet-sources.json, snippets/, audit-demo.json (recorded), audit-bench.ts (demo steps), webhooks-demo.json and route-bench.ts (the same for webhooks), shiki-themes.mjs
   layouts/      Base.astro
-  pages/        index.astro, audit-log.astro, modules/[slug].astro, 404.astro, llms.txt.ts, llms-full.txt.ts
+  pages/        index.astro, audit-log.astro, webhooks.astro, modules/[slug].astro, 404.astro, llms.txt.ts, llms-full.txt.ts
   styles/       global.css (tokens, primitives)
-scripts/        sync-snippets.mjs, record-audit-demo.mjs, check-llms.mjs, screenshots.mjs, gen-images.mjs
+scripts/        sync-snippets.mjs, record-audit-demo.mjs, record-webhooks-demo.mjs, check-llms.mjs, screenshots.mjs, gen-images.mjs
 ```
 
 ## License

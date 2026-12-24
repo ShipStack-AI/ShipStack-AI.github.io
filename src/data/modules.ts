@@ -181,9 +181,10 @@ export const modules: Module[] = [
     adapters: ['memory', 'postgres'],
     status: 'built',
     published: false,
+    page: { path: '/webhooks/', label: 'Route demo' },
     spec: [
       ['Signing', 'Standard Webhooks, HMAC-SHA256'],
-      ['Retries', '5 attempts, 5s -> 5h'],
+      ['Retries', '5 attempts in 2 h 35 min'],
       ['SSRF guard', 'pins the checked IP'],
       ['Timeout', '10s per attempt'],
     ],

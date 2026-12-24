@@ -27,7 +27,7 @@ export interface Project {
   version: string;
   /** Month and year. */
   started: string;
-  /** ISO date on which the project is judged. null means that no date is set, and the site says so. */
+  /** ISO date on which the project is judged. null until the project is released, and the site says so. */
   judgedOn: string | null;
   /** Required for a stopped project: one sentence on why. */
   stoppedBecause?: string;
@@ -121,4 +121,4 @@ export const PROJECT_STATUS: Record<ProjectStatus, string> = { live: 'Live', bui
 export const judged = (p: Project) =>
   p.judgedOn
     ? new Date(`${p.judgedOn}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-    : 'Date not set yet';
+    : 'Set at release';

@@ -37,7 +37,7 @@ pnpm gen:images     # re-render the OG image and icons (after build; needs Playw
 
 - **Add a project:** add an entry with the next number. List only projects that exist.
 - **Move it on:** change `status` to `live` or `stopped`. A stopped project needs `stoppedBecause`.
-- **Set its date:** `judgedOn: 'YYYY-MM-DD'`. While it is `null`, the site says that no date is set.
+- **Set its date:** `judgedOn: 'YYYY-MM-DD'`. Set it on release. While it is `null`, the site says that it is set at release.
 - **Main project:** `main: true` puts it in the drawing at the top. The build fails if there is more than one.
 
 In the drawing a project is a ship and its parts are the blocks of the hull: on the slipway while it is being built, in the water when it is live. After a change to the main project, run `pnpm build && pnpm gen:images` to update the social card.

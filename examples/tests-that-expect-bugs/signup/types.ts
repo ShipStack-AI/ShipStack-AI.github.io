@@ -1,5 +1,7 @@
 export interface Auth {
   signUp(email: string, password: string): void;
+  /** Sends another link when a sign-up is waiting for one. Anyone can ask for it. */
+  resend(email: string): void;
   /** Opens a link from the mailbox. The page behind it may ask for a password. */
   openLink(token: string, password: string): void;
   signIn(email: string, password: string): boolean;

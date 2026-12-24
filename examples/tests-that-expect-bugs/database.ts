@@ -7,4 +7,6 @@ export const connect = async () => {
   return client;
 };
 
-export const createPool = () => new pg.Pool({ connectionString: process.env.DATABASE_URL });
+// Without connectionTimeoutMillis, a request for a connection waits without end when all are in use.
+export const createPool = () =>
+  new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10, connectionTimeoutMillis: 1000 });

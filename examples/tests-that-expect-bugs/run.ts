@@ -27,7 +27,7 @@ const cases: { folder: string; database?: boolean; runs: Run[] }[] = [
   {
     folder: 'plans',
     runs: [
-      ...three('a million projects are allowed'),
+      ...three('there is no limit'),
       { test: 'old', version: 'fixed', fails: 'projects: 3' },
       { test: 'better', version: 'first-fix' },
       { test: 'review-of-fix', version: 'first-fix', fails: 'the paid plan is lost' },
@@ -40,7 +40,7 @@ const cases: { folder: string; database?: boolean; runs: Run[] }[] = [
     database: true,
     runs: [...three('cached plan must not change result type'), { test: 'old', version: 'fixed' }],
   },
-  { folder: 'audit', database: true, runs: [...three('still waiting'), { test: 'old', version: 'fixed' }] },
+  { folder: 'audit', database: true, runs: [...three('still waiting'), { test: 'old', version: 'fixed' }, { test: 'full-pool', version: 'fixed' }] },
 ];
 
 const here = fileURLToPath(new URL('.', import.meta.url));

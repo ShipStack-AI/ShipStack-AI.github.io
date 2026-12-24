@@ -44,7 +44,7 @@ Do not trust an account before its email address is verified, and do not keep a 
 
 ## 2. An unknown price switched the limits off
 
-A customer has an active subscription, but its price is missing from the plan list, for example because it is an old one. The billing code returned no features at all.
+A customer has an active subscription, but its price is missing from the plan list, for example because it is an old one. The billing code returned no features at all. It also said `active: false`, so an app that checks that first locks the customer out.
 
 <CodeBlock code={withoutImports(plansOld)} label="The old test expects the bug" />
 
@@ -66,7 +66,7 @@ After the fix, another review found more limits that nobody had listed. A key co
 
 ## 4. A harmless migration broke open connections
 
-The migration added one column that may be empty. The code used `select *` in a named prepared statement. Postgres keeps such a statement on the connection. When the columns change, it refuses to run it: `cached plan must not change result type`. Billing calls would fail during a rollout until the servers reconnect. This affects only clients that name their statements.
+The migration added one column that may be empty. The code sent `select *`. Some clients turn it into a named prepared statement. Postgres keeps such a statement on the connection. When the columns change, it refuses to run it: `cached plan must not change result type`. Billing calls would fail during a rollout until the servers reconnect. This affects only clients that name their statements.
 
 The old tests ran all migrations and connected afterwards, so no connection was older than the migration.
 
@@ -78,11 +78,11 @@ The fix is to name the columns in the query.
 
 An app writes an audit entry inside its transaction. Before the commit, something in the same request writes another entry through the connection pool. The second write waits for a lock that the transaction holds. The transaction waits for the request, and the request waits for the second write. Postgres does not report a deadlock, because it cannot see that the app is waiting.
 
-The old tests had many writers at once, which looked thorough. None of them had an open transaction of its own.
+The old tests had many writers at once, which looked thorough. Another test wrote inside a transaction. No test did both.
 
 <CodeBlock code={withoutImports(auditBetter)} label="The missing test" />
 
-In our example, the fix is a time limit, so the second write fails with an error. In the real module, the first fix was not enough: bursts from several processes still lost entries, and one write could still wait.
+In our example, the fix is a time limit, so the second write fails with an error. Better: pass the transaction to the second write. The time limit is a safety net. In the real module, the first fix was not enough: bursts from several processes still lost entries, and one write could still wait. Later fixes closed both.
 
 ## Run them
 

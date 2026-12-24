@@ -10,7 +10,7 @@ The code from the note [about five defects that passing tests missed](https://sh
 | `migration` | A new column breaks a prepared statement on an open connection | does not try it |
 | `audit` | A write waits for its own caller's transaction | does not try it |
 
-Each folder has `buggy.ts`, `fixed.ts`, `old.test.ts` and `better.test.ts`. `plans` also has `first-fix.ts`, a fix that passes the better test and is still wrong, and the test that shows it.
+Each folder has `buggy.ts`, `fixed.ts`, `old.test.ts` and `better.test.ts`. `plans` also has `first-fix.ts`, a fix that passes the better test and is still wrong, and the test that shows it. `audit` also has a test in which open transactions use every connection of the pool.
 
 ```sh
 pnpm install

@@ -11,7 +11,8 @@ test('a running server survives the migration', async () => {
     await admin.query(first);
     assert.equal(await getPlan(server, 'ana'), 'pro');
     await admin.query(second); // the server is still connected
-    assert.equal(await getPlan(server, 'ana'), 'pro');
+    await admin.query("update subscriptions set plan = 'free' where customer = 'ana'");
+    assert.equal(await getPlan(server, 'ana'), 'free');
   } finally {
     await server.end();
     await admin.end();

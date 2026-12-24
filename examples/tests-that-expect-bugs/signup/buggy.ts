@@ -5,14 +5,20 @@ import type { Auth, SendLink } from './types.ts';
 export function createAuth(sendLink: SendLink): Auth {
   const accounts = new Map<string, { password: string; verified: boolean }>();
   const links = new Map<string, string>();
+  const send = (email: string) => {
+    const token = randomUUID();
+    links.set(token, email);
+    sendLink(email, token);
+  };
   return {
     signUp(email, password) {
       if (accounts.get(email)?.verified) return;
       // Keep the first password, so that nobody can replace it by signing up again.
       if (!accounts.has(email)) accounts.set(email, { password, verified: false });
-      const token = randomUUID();
-      links.set(token, email);
-      sendLink(email, token);
+      send(email);
+    },
+    resend(email) {
+      if (accounts.get(email)?.verified === false) send(email);
     },
     openLink(token) {
       const account = accounts.get(links.get(token) ?? '');

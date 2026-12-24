@@ -2,7 +2,7 @@
 import { GITHUB_ORG, modules } from '../data/modules';
 
 const built = modules.filter((m) => m.status === 'built').length;
-const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const say = (n: number) => words[n] ?? String(n);
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 

@@ -2,6 +2,8 @@
 // Snippets come from src/data/snippets/<module>.json, written by `pnpm sync:snippets`
 // (the real examples/basic.ts of each repo, pinned to the commit it was read at).
 // Facts in `spec` and `deferred` are taken from each module's README at that commit.
+import apiKeys from './snippets/api-keys.json';
+import auditLog from './snippets/audit-log.json';
 import auth from './snippets/auth.json';
 import billing from './snippets/billing.json';
 import fileStorage from './snippets/file-storage.json';
@@ -41,6 +43,10 @@ export interface Module {
   snapshot: Snapshot;
   /** 1-based inclusive line range of basic.ts shown on the card. */
   excerpt: [number, number];
+  /** False while visitors cannot open the repository: pages then show the commit but link nowhere. */
+  sourcePublic?: false;
+  /** Path of a page with more than the datasheet, without the base path. */
+  page?: { path: string; label: string };
   /** Optional note shown under the code, e.g. for demo-only helpers. */
   note?: string;
 }
@@ -215,6 +221,68 @@ export const modules: Module[] = [
     deferred: ['metered billing', 'Paddle / Lemon Squeezy / Polar', 'tax', 'coupons', 'invoices UI'],
     snapshot: billing,
     excerpt: [5, 18],
+  },
+  {
+    slug: 'audit-log',
+    part: 'SS-09',
+    name: 'audit-log',
+    pkg: '@shipstack-ai/audit-log',
+    repo: 'audit-log',
+    purpose: 'Who did what, in your own Postgres. Entries are hash-chained per tenant, so a changed row can be found.',
+    referenceAdapter: 'Postgres store',
+    adapters: ['memory', 'postgres'],
+    status: 'built',
+    published: false,
+    sourcePublic: false,
+    page: { path: '/audit-log/', label: 'Tamper demo' },
+    spec: [
+      ['Chain', 'SHA-256, or HMAC with your key'],
+      ['Sink', 'onEvent of any part'],
+      ['Redaction', 'before hashing and storage'],
+      ['Retention', 'purge() keeps the rest verifiable'],
+      ['Export', 'JSON Lines'],
+    ],
+    deferred: [
+      'UI',
+      'erasing single entries',
+      'automatic anchoring',
+      'adding a key to a plain chain',
+      'full-text search over data',
+      'third-party signatures',
+      'table partitioning',
+    ],
+    snapshot: auditLog,
+    excerpt: [1, 17],
+  },
+  {
+    slug: 'api-keys',
+    part: 'SS-10',
+    name: 'api-keys',
+    pkg: '@shipstack-ai/api-keys',
+    repo: 'api-keys',
+    purpose: 'API keys for your own customers: scoped, rotated with an overlap, shown once and stored as hashes.',
+    referenceAdapter: 'Postgres store',
+    adapters: ['memory', 'postgres'],
+    status: 'built',
+    published: false,
+    sourcePublic: false,
+    spec: [
+      ['Secret', '256 random bits, SHA-256 at rest'],
+      ['Scopes', 'rbac syntax, never beyond the creator'],
+      ['Rotation', '24h overlap by default'],
+      ['Store down', 'throws (fails closed)'],
+    ],
+    deferred: [
+      'editing name or scopes',
+      'IP allow lists',
+      'usage quotas and analytics',
+      'pepper rotation',
+      'secret-scanning partner registration',
+      'cleanup job',
+      'management UI',
+    ],
+    snapshot: apiKeys,
+    excerpt: [1, 17],
   },
 ];
 

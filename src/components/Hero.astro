@@ -8,10 +8,10 @@ const featured = modules.find((m) => m.slug === 'rate-limit') ?? modules[0]!;
 const install = `pnpm add ${featured.pkg}`;
 // From the phase-0 contract: types each part consumes, duplicated on purpose instead of a shared package.
 const pins: [string, string][] = [
-  ['Principal', 'auth → rbac'],
-  ['RateLimiterLike', 'rate-limit → auth'],
+  ['Principal', 'auth, api-keys → rbac'],
+  ['RateLimiterLike', 'rate-limit → auth, api-keys'],
   ['QueueLike', 'jobs → notifications, webhooks'],
-  ['EventSink', 'every part → your app'],
+  ['EventSink', 'every part → audit-log, your app'],
 ];
 const rows: [string, string][] = [
   ['Parts in catalog', `${modules.length}`],

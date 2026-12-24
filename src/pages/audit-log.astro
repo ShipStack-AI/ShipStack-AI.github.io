@@ -1,0 +1,585 @@
+---
+import AuditBench from '../components/AuditBench.astro';
+import CodeBlock from '../components/CodeBlock.astro';
+import SectionHead from '../components/SectionHead.astro';
+import demo from '../data/audit-demo.json';
+import { modules, STATUS_LABEL } from '../data/modules';
+import Base from '../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const m = modules.find((x) => x.slug === 'audit-log')!;
+const ref = demo.ref.slice(0, 7);
+
+const setups = [
+  { mode: 'plain', anchored: false, label: 'Plain hashes' },
+  { mode: 'plain', anchored: true, label: 'Plain and an anchor' },
+  { mode: 'keyed', anchored: false, label: 'HMAC key' },
+  { mode: 'keyed', anchored: true, label: 'HMAC key and an anchor' },
+];
+const attacks = [
+  ['edit', 'Edit entry 3'],
+  ['delete', 'Delete entry 3'],
+  ['rewrite', 'Edit entry 3 and rebuild every later hash'],
+  ['truncate', 'Cut off entries 4 and 5 and move the head back'],
+];
+const matrix = attacks.map(([id, label]) => ({
+  label,
+  cells: setups.map((s) => demo.runs.find((r) => r.attack === id && r.mode === s.mode && r.anchored === s.anchored)!.result),
+}));
+
+const [committed, failed] = demo.transaction.runs;
+const { operate } = demo;
+const json = (v: unknown) => JSON.stringify(v, null, 2).replace(/"([a-zA-Z]+)":/g, '$1:').replace(/([0-9a-f]{8})[0-9a-f]{56}/g, '$1…');
+const uses = [
+  {
+    title: 'Ask one tenant’s log',
+    body: 'Every call names one tenant; leaving it out is an error, not a wider search. Filter by actor, subject, type or time. Checking who is asking stays your job.',
+    code: operate.query.code,
+    out: operate.query.entries.map((e) => `${e.seq}  ${e.type}  ${e.actor}`).join('\n'),
+  },
+  {
+    title: 'Hand over a file',
+    body: 'export() streams JSON Lines, oldest first, with the same filters. Each line carries its hashes.',
+    code: operate.export.code,
+    out: operate.export.lines.map((l) => `{"seq":${l.seq},"id":"${l.id}", … "hash":"${l.hash.slice(0, 8)}…"}`).join('\n'),
+  },
+  {
+    title: 'Delete old entries, keep the proof',
+    body: 'purge() checks the entries first, then leaves a checkpoint behind. The rest of the chain continues from there and still verifies.',
+    code: `${operate.purge.code}\n${operate.purge.verifyCode}`,
+    out: `${json(operate.purge.result).replace(/\s+/g, ' ')}\n${json(operate.purge.verify).replace(/\s+/g, ' ')}`,
+  },
+  {
+    title: 'Keep secrets out',
+    body: 'Redaction runs before hashing and storage, by key name and by the shape of the value. It is a safety net: a secret of unknown shape under a harmless name is stored.',
+    code: operate.redact.code,
+    out: json(operate.redact.stored),
+  },
+];
+
+const checked = '23 December 2026';
+const cols = ['ShipStack audit-log', 'A table you write', 'WorkOS Audit Logs', 'Retraced'];
+const rows: { k: string; v: string[] }[] = [
+  {
+    k: 'Where entries live',
+    v: ['Three tables in your Postgres', 'Your database', 'At WorkOS; you send them through its API', 'In a separate service that you run'],
+  },
+  {
+    k: 'Retention',
+    v: ['Until you call purge()', 'What you build', '30 days by default, up to ten years', 'Not compared'],
+  },
+  {
+    k: 'Getting data out',
+    v: ['JSON Lines. No SIEM connector', 'What you build', 'CSV, and streams to destinations such as Datadog, Splunk and S3', 'Described as searchable and exportable'],
+  },
+  {
+    k: 'Interface',
+    v: ['None', 'What you build', 'Dashboard, and an Admin Portal to set up streams', 'Admin Portal and a separate logs viewer'],
+  },
+  {
+    k: 'Price and license',
+    v: ['MIT. You run the database', 'Your time', '$125 a month per SIEM connection, $99 a month per million events stored', 'Apache 2.0. You run the service'],
+  },
+  {
+    k: 'Today',
+    v: ['v0.1, not published, no independent audit', 'As good as your tests', 'Available', 'Available'],
+  },
+];
+
+const limits = [
+  ['It detects, it does not prevent.', 'Triggers refuse changes, but a table owner can switch them off. After that, only verify() tells you, and only if you run it.'],
+  ['Plain hashes can be rebuilt.', 'Use an HMAC key from the first entry; a key cannot be added to an existing chain. Your own servers hold the key, so it does not protect against them.'],
+  ['A cut-off end needs an anchor.', 'Save the head that verify() returns somewhere the database admin cannot change. Entries added after the last anchor can still be cut off.'],
+  ['Single entries cannot be erased.', 'That matters for privacy requests. Store pseudonymous ids and delete the mapping instead.'],
+  ['One tenant writes one entry at a time.', 'Recording inside a transaction makes that tenant’s other writers wait until it ends, 10 seconds at most by default. Record last, just before the commit.'],
+  ['Events from other parts can get lost.', 'If the store is down, a sink event is dropped unless you handle onSinkError or put a queue in between.'],
+  ['It cannot tell whether an entry was true.', 'Nor whether every action was recorded, or whether the server clock was right.'],
+];
+---
+
+<Base
+  title="audit-log: change one row, the chain shows which · ShipStack AI"
+  ogTitle="Change one row. The chain shows which."
+  description="A hash-chained audit log for TypeScript, in your own Postgres. Tamper with one in the demo and see what verify() returns, including what it misses."
+>
+  <section class="hero wrap" aria-labelledby="al-title">
+    <div class="hero__text">
+      <p class="hero__id">
+        <span class="hero__no">{m.part}</span>
+        <span class:list={['chip', `chip--${m.status}`]}>{STATUS_LABEL[m.status]}</span>
+      </p>
+      <h1 id="al-title">Change one row. The chain shows which<span class="dot">.</span></h1>
+      <p class="hero__sub">
+        audit-log records who did what in your own Postgres. Each entry is hashed together with the one before it, so a
+        later change can be found. Some attacks still get through. Try all four.
+      </p>
+      <div class="hero__cta">
+        <a class="btn btn--signal" href="#bench" data-run-bench>Run the demo</a>
+        <a class="btn" href={`${base}/modules/${m.slug}/`}>Datasheet</a>
+      </div>
+      <p class="hero__status">
+        <strong>There is nothing to install yet.</strong> The package is not on npm and its repository is not public. It
+        is v0.1 and has had no independent security audit.
+      </p>
+    </div>
+
+    <div class="hero__bench" id="bench" role="region" aria-label="Tamper demo">
+      <AuditBench />
+      <noscript><AuditBench still /></noscript>
+      <p class="hero__note">
+        The 64 teeth of each joint are the 64 digits of that entry’s hash. Hashes, errors and results were recorded from
+        the module at commit {ref} on Postgres 16. The tenant is made up.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="catch-title">
+    <div class="wrap">
+      <SectionHead no="01" kicker="Test results" title="What it catches, and what gets past." id="catch-title">
+        Four attacks by somebody who owns the tables, against four setups. Each cell is what <code>verify()</code>
+        returned.
+      </SectionHead>
+      <div class="matrix">
+        <table>
+          <caption class="visually-hidden">Result of verify() for each attack and setup</caption>
+          <thead>
+            <tr>
+              <th scope="col">Attack</th>
+              {setups.map((s) => <th scope="col">{s.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {
+              matrix.map((r) => (
+                <tr>
+                  <th scope="row">{r.label}</th>
+                  {r.cells.map((c, i) => (
+                    <td class:list={{ missed: c.ok }} data-col={setups[i]!.label}>
+                      <strong>{c.ok ? 'Not detected' : `Entry ${c.brokenAt}`}</strong>
+                      <code>{c.ok ? 'ok: true' : c.reason}</code>
+                    </td>
+                  ))}
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <dl class="terms">
+        <div>
+          <dt>HMAC key</dt>
+          <dd>A secret your app holds and the database never sees. Hashes made without it are refused.</dd>
+        </div>
+        <div>
+          <dt>Anchor</dt>
+          <dd>The position and hash that <code>verify()</code> last returned, kept where a database admin cannot edit it.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="tx-title">
+    <div class="wrap">
+      <SectionHead no="02" kicker="Transactions" title="No refund without its entry." id="tx-title">
+        Give the store your transaction’s client, and the entry commits or rolls back with the change it describes.
+      </SectionHead>
+      <div class="tx">
+        <CodeBlock code={demo.transaction.code.trimEnd()} label="approve-refund.ts" note={`Run as shown against audit-log@${ref}.`} />
+        <div class="tx__runs">
+          <div class="run">
+            <h3>The commit succeeds</h3>
+            <dl>
+              <div><dt>Refund</dt><dd>{committed!.status}</dd></div>
+              <div><dt>Audit entries</dt><dd>{committed!.entries}</dd></div>
+            </dl>
+          </div>
+          <div class="run">
+            <h3>The commit fails</h3>
+            <p>
+              A foreign key checked at commit rejects the user, after the entry was written.
+            </p>
+            <dl>
+              <div><dt>Refund</dt><dd>{failed!.status}</dd></div>
+              <div><dt>Audit entries</dt><dd>{failed!.entries}</dd></div>
+            </dl>
+          </div>
+          <p class="tx__sink">
+            Other parts send their events through <code>onEvent: audit.onEvent</code>. That path is outside your
+            transaction: if storing fails, the action still goes through.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="use-title">
+    <div class="wrap">
+      <SectionHead no="03" kicker="In use" title="Query, export, expire, redact." id="use-title">
+        The same five entries as above, with the real output under each call.
+      </SectionHead>
+      <ul class="uses" role="list">
+        {
+          uses.map((u) => (
+            <li class="use">
+              <h3>{u.title}</h3>
+              <p>{u.body}</p>
+              <CodeBlock code={u.code} copy={false} wrap />
+              <pre class="use__out"><span class="visually-hidden">Output: </span>{u.out}</pre>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="cmp-title">
+    <div class="wrap">
+      <SectionHead no="04" kicker="Alternatives" title="When something else fits better." id="cmp-title">
+        If you need SIEM streaming or a finished interface, WorkOS has both and this module has neither. If you would
+        rather run a separate service than add tables, look at Retraced.
+      </SectionHead>
+      <div class="cmp">
+        <table>
+          <caption class="visually-hidden">audit-log compared with your own table, WorkOS and Retraced</caption>
+          <thead>
+            <tr>
+              <td></td>
+              {cols.map((c) => <th scope="col">{c}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((r) => (
+                <tr>
+                  <th scope="row">{r.k}</th>
+                  {r.v.map((v, i) => <td data-col={cols[i]}>{v}</td>)}
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="sources">
+        Checked on {checked} on their own pages: WorkOS <a href="https://workos.com/pricing" rel="noopener">pricing</a>,
+        <a href="https://workos.com/docs/audit-logs" rel="noopener">Audit Logs docs</a> and
+        <a href="https://workos.com/docs/audit-logs/log-streams" rel="noopener">log streams</a>; Retraced
+        <a href="https://github.com/retracedhq/retraced" rel="noopener">README and license</a>. We have not tested either.
+      </p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="limits-title">
+    <div class="wrap">
+      <SectionHead no="05" kicker="Limits" title="Know this before you rely on it." id="limits-title" />
+      <dl class="limits">
+        {limits.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <p class="end">
+        audit-log is one of {modules.length} parts. See its <a href={`${base}/modules/${m.slug}/`}>datasheet</a>, how the
+        parts <a href={`${base}/#wiring`}>send it their events</a>, or <a href={`${base}/#parts`}>the whole catalog</a>.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--s5) var(--s8);
+    align-items: start;
+    padding-block: var(--s4) var(--s10);
+  }
+  .hero__text {
+    display: grid;
+    gap: var(--s3);
+    padding-top: var(--s2);
+  }
+  .hero__id {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+  .hero__no {
+    padding: 2px 6px;
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  h1 {
+    font-size: clamp(2.75rem, 5.4vw, 4.75rem);
+    line-height: 0.94;
+    letter-spacing: -0.05em;
+  }
+  .dot {
+    color: var(--signal);
+  }
+  .hero__sub {
+    max-width: 44ch;
+    font-size: 1.1875rem;
+    color: var(--ink-2);
+  }
+  .hero__cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+  .hero__status {
+    max-width: 48ch;
+    padding: var(--s2);
+    border: 1.5px dashed var(--ink-3);
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .hero__status strong {
+    color: var(--ink);
+  }
+  .hero__bench {
+    min-width: 0;
+    scroll-margin-top: var(--s10);
+  }
+  .hero__note {
+    margin-top: 12px;
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  th,
+  td {
+    padding: 14px var(--s2);
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+  }
+  thead :is(th, td) {
+    border-bottom: 1px solid var(--line-strong);
+    font-size: 1rem;
+  }
+  tbody th {
+    padding-left: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  thead th:first-child {
+    padding-left: 0;
+  }
+  .matrix,
+  .cmp {
+    border-top: 2px solid var(--ink);
+    background: var(--paper);
+  }
+  .matrix td strong {
+    display: block;
+    font-size: 1.125rem;
+    letter-spacing: -0.02em;
+  }
+  .matrix td code {
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .matrix .missed {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .matrix .missed code {
+    color: inherit;
+  }
+  .terms {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s4);
+    margin: var(--s4) 0 0;
+  }
+  dt {
+    font-weight: 700;
+  }
+  dd {
+    margin: 4px 0 0;
+    max-width: 60ch;
+    color: var(--ink-2);
+  }
+
+  .tx {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    gap: var(--s4);
+    align-items: start;
+  }
+  .tx__runs {
+    display: grid;
+    gap: var(--s3);
+  }
+  .run {
+    padding: var(--s3);
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+  }
+  h3 {
+    font-size: 1.375rem;
+  }
+  .run p {
+    margin-top: var(--s1);
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .run dl {
+    margin: var(--s2) 0 0;
+  }
+  .run dl div {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .run dt {
+    font-weight: 400;
+  }
+  .run dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .tx__sink {
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+
+  .uses {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s6) var(--s4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .use {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    gap: 0;
+    min-width: 0;
+  }
+  .use p {
+    margin: var(--s1) 0 var(--s2);
+    max-width: 58ch;
+    color: var(--ink-2);
+  }
+  .use__out {
+    margin: 0;
+    padding: var(--s2);
+    border: 1px solid var(--line-strong);
+    border-top: 0;
+    background: var(--paper);
+    font-size: 0.8125rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .cmp thead th {
+    font-size: 1.125rem;
+    letter-spacing: -0.02em;
+  }
+  .cmp td {
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .cmp td:nth-child(2) {
+    color: var(--ink);
+    background: var(--paper-2);
+  }
+  .sources {
+    max-width: 76ch;
+    margin-top: var(--s3);
+    font-size: 0.875rem;
+    color: var(--ink-3);
+  }
+
+  .limits {
+    margin: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .limits div {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--s1) var(--s4);
+    padding: var(--s2) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .limits dt {
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .limits dd {
+    margin: 0;
+  }
+  .end {
+    margin-top: var(--s5);
+    max-width: 60ch;
+  }
+
+  @media (max-width: 1080px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s5);
+    }
+    .tx {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* Small screens: one block per row, every answer labelled. */
+  @media (max-width: 760px) {
+    table,
+    tbody,
+    tr,
+    tbody th,
+    td {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tbody tr {
+      padding: var(--s2) 0;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    tbody th {
+      padding: 0 0 var(--s1);
+      border: 0;
+      font-size: 1.0625rem;
+    }
+    td {
+      display: grid;
+      grid-template-columns: 11ch minmax(0, 1fr);
+      gap: 0 12px;
+      padding: 10px 12px;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+    td::before {
+      content: attr(data-col);
+      font-size: 0.8125rem;
+      color: var(--ink-3);
+    }
+    .missed::before {
+      color: inherit;
+    }
+    .matrix td::before {
+      grid-row: span 2;
+    }
+    .terms,
+    .uses,
+    .limits div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

@@ -55,8 +55,15 @@ const title =
             </div>
             <div class="part__links">
               <a href={`${base}/modules/${m.slug}/`}>Datasheet</a>
-              <a href={repoUrl(m)} rel="noopener">GitHub</a>
-              <a href={commitUrl(m)} rel="noopener" class="mono">@{shortRef(m)}</a>
+              {m.page && <a href={`${base}${m.page.path}`}>{m.page.label}</a>}
+              {m.sourcePublic === false ? (
+                <span>@{shortRef(m)}, repository not public yet</span>
+              ) : (
+                <>
+                  <a href={repoUrl(m)} rel="noopener">GitHub</a>
+                  <a href={commitUrl(m)} rel="noopener" class="mono">@{shortRef(m)}</a>
+                </>
+              )}
               {m.published ? (
                 <a href={npmUrl(m)} rel="noopener">npm</a>
               ) : (

@@ -9,7 +9,7 @@ export interface Choice {
   mode: Mode;
   anchored: boolean;
 }
-type Result = { ok: boolean; checked: number; brokenAt?: number; reason?: string; entryId?: string; head?: { seq: number; hash: string } };
+type Result = { ok: boolean; checked: number; brokenAt?: number; reason?: string; entryId?: string; head?: { seq: number; hash: string }; purgedThrough?: number };
 /** One table row; `null` when the attack deleted it. */
 type Row = { data: string; hash: string } | null;
 
@@ -91,7 +91,7 @@ const DONE: Record<Attack, (c: Choice) => string> = {
       ? 'Without the key, only plain hashes can be forged. verify() refuses those once a key is set.'
       : c.anchored
         ? 'The rebuilt chain fits together, but it ends in another hash than the anchor.'
-        : 'Anyone who can write to the table can rebuild plain hashes. Add a key or an anchor.',
+        : 'Whoever owns the table can rebuild plain hashes. Add a key or an anchor.',
   truncate: (c) =>
     c.anchored
       ? 'The anchor says there were 5 entries. The table stops at 3.'
@@ -101,8 +101,8 @@ const DONE: Record<Attack, (c: Choice) => string> = {
 function format(r: Result): string {
   const short = (h: string) => `${h.slice(0, 8)}…`;
   const lines = r.ok
-    ? [`ok: true,`, `checked: ${r.checked},`, `head: { seq: ${r.head!.seq}, hash: '${short(r.head!.hash)}' }`]
-    : [`ok: false,`, `checked: ${r.checked},`, `brokenAt: ${r.brokenAt},`, `reason: '${r.reason}'`];
+    ? [`ok: true,`, `checked: ${r.checked},`, `head: { seq: ${r.head!.seq},`, `  hash: '${short(r.head!.hash)}' },`, `purgedThrough: ${r.purgedThrough}`]
+    : [`ok: false,`, `checked: ${r.checked},`, `brokenAt: ${r.brokenAt},`, `reason: '${r.reason}'${r.entryId ? ',' : ''}`, ...(r.entryId ? [`entryId: '${r.entryId}'`] : [])];
   return `{\n${lines.map((l) => `  ${l}`).join('\n')}\n}`;
 }
 

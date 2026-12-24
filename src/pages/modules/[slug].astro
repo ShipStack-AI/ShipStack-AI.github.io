@@ -14,7 +14,7 @@ const prev = modules[(i - 1 + modules.length) % modules.length]!;
 const next = modules[(i + 1) % modules.length]!;
 ---
 
-<Base title={`${m.part} ${m.name} · ShipStack AI`} description={m.purpose} ogTitle={`${m.part} ${m.name}`}>
+<Base title={`${m.part} ${m.name} · ShipStack AI`} description={m.purpose} ogTitle={`${m.part} ${m.name}`} publicLinksOnly={m.sourcePublic === false}>
   <article class="ds wrap">
     <nav class="ds__crumbs label" aria-label="Breadcrumb">
       <a href={`${base}/#parts`}>Parts bin</a> / <span aria-current="page">{m.part}</span>

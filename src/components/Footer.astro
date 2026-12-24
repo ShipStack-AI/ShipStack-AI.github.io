@@ -1,6 +1,11 @@
 ---
 import { GITHUB_ORG, modules } from '../data/modules';
 
+interface Props {
+  publicLinksOnly?: boolean;
+}
+const { publicLinksOnly = false } = Astro.props;
+
 const built = modules.filter((m) => m.status === 'built').length;
 const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const say = (n: number) => words[n] ?? String(n);
@@ -12,7 +17,7 @@ const links = [
   ['MIT license', `${GITHUB_ORG}/website/blob/main/LICENSE`],
   ['Security policy', `${GITHUB_ORG}/rate-limit/blob/main/SECURITY.md`],
   ['Contribute an adapter', `${GITHUB_ORG}/rate-limit#custom-stores`],
-];
+].filter(([, href]) => !publicLinksOnly || !href!.includes('/rate-limit'));
 ---
 
 <footer class="foot">

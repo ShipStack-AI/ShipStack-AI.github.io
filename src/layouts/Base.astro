@@ -11,9 +11,11 @@ interface Props {
   ogTitle?: string;
   /** Set on pages that should not be indexed (404). */
   noindex?: boolean;
+  /** Leaves out footer links into module repositories, which are private for now. */
+  publicLinksOnly?: boolean;
 }
 
-const { title, description, ogTitle = title, noindex = false } = Astro.props;
+const { title, description, ogTitle = title, noindex = false, publicLinksOnly = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const ogImage = new URL(`${base}/og.png`, Astro.site);
@@ -65,7 +67,7 @@ const ogImage = new URL(`${base}/og.png`, Astro.site);
     <main id="main">
       <slot />
     </main>
-    <Footer />
+    <Footer publicLinksOnly={publicLinksOnly} />
     <script>
       // Copy buttons: <button class="copy" data-copy="text">.
       for (const btn of document.querySelectorAll<HTMLButtonElement>('button.copy[data-copy]')) {

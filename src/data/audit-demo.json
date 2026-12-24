@@ -19,6 +19,10 @@
     "truncate": {
       "code": "42501",
       "message": "shipstack audit log is append-only: entry 4 is not covered by a retention checkpoint"
+    },
+    "prune": {
+      "code": "42501",
+      "message": "shipstack audit log is append-only: entry 1 is not covered by a retention checkpoint"
     }
   },
   "chains": {
@@ -596,6 +600,101 @@
       }
     },
     {
+      "attack": "prune",
+      "mode": "plain",
+      "anchored": false,
+      "sql": [
+        "ALTER TABLE shipstack_audit_log_entries DISABLE TRIGGER USER",
+        "DELETE FROM shipstack_audit_log_entries\nWHERE tenant_id = 'acme' AND seq <= 2"
+      ],
+      "rows": [
+        {
+          "seq": 3,
+          "type": "invoices.refund.approved",
+          "actor": "user_sam",
+          "data": "{\"amount\":4800,\"currency\":\"EUR\"}",
+          "key": "",
+          "prev_hash": "b5ec035f2b31261fb19ec280954d58a2c5970eb30e00b4345fa5f4d381b4e151",
+          "hash": "51afd3f9331f9ea90e4865e10063e5ce2e67911c08e7ec4dccf8cc11b42dfda5"
+        },
+        {
+          "seq": 4,
+          "type": "exports.customers.created",
+          "actor": "user_sam",
+          "data": "{\"rows\":1204}",
+          "key": "",
+          "prev_hash": "51afd3f9331f9ea90e4865e10063e5ce2e67911c08e7ec4dccf8cc11b42dfda5",
+          "hash": "df217cad023bfc37e1c612d8d1ddd8ba7a845a422651ae2ed8b50207a6ae7ba1"
+        },
+        {
+          "seq": 5,
+          "type": "members.member.removed",
+          "actor": "user_ana",
+          "data": "{}",
+          "key": "",
+          "prev_hash": "df217cad023bfc37e1c612d8d1ddd8ba7a845a422651ae2ed8b50207a6ae7ba1",
+          "hash": "4e2a62839965b246effb3ed26548fdbc763dfe9c379411f57001bb7c1df524ce"
+        }
+      ],
+      "result": {
+        "ok": true,
+        "checked": 3,
+        "head": {
+          "seq": 5,
+          "hash": "4e2a62839965b246effb3ed26548fdbc763dfe9c379411f57001bb7c1df524ce"
+        },
+        "purgedThrough": 2
+      }
+    },
+    {
+      "attack": "prune",
+      "mode": "plain",
+      "anchored": true,
+      "sql": [
+        "ALTER TABLE shipstack_audit_log_entries DISABLE TRIGGER USER",
+        "DELETE FROM shipstack_audit_log_entries\nWHERE tenant_id = 'acme' AND seq <= 2"
+      ],
+      "rows": [
+        {
+          "seq": 3,
+          "type": "invoices.refund.approved",
+          "actor": "user_sam",
+          "data": "{\"amount\":4800,\"currency\":\"EUR\"}",
+          "key": "",
+          "prev_hash": "b5ec035f2b31261fb19ec280954d58a2c5970eb30e00b4345fa5f4d381b4e151",
+          "hash": "51afd3f9331f9ea90e4865e10063e5ce2e67911c08e7ec4dccf8cc11b42dfda5"
+        },
+        {
+          "seq": 4,
+          "type": "exports.customers.created",
+          "actor": "user_sam",
+          "data": "{\"rows\":1204}",
+          "key": "",
+          "prev_hash": "51afd3f9331f9ea90e4865e10063e5ce2e67911c08e7ec4dccf8cc11b42dfda5",
+          "hash": "df217cad023bfc37e1c612d8d1ddd8ba7a845a422651ae2ed8b50207a6ae7ba1"
+        },
+        {
+          "seq": 5,
+          "type": "members.member.removed",
+          "actor": "user_ana",
+          "data": "{}",
+          "key": "",
+          "prev_hash": "df217cad023bfc37e1c612d8d1ddd8ba7a845a422651ae2ed8b50207a6ae7ba1",
+          "hash": "4e2a62839965b246effb3ed26548fdbc763dfe9c379411f57001bb7c1df524ce"
+        }
+      ],
+      "result": {
+        "ok": true,
+        "checked": 3,
+        "head": {
+          "seq": 5,
+          "hash": "4e2a62839965b246effb3ed26548fdbc763dfe9c379411f57001bb7c1df524ce"
+        },
+        "purgedThrough": 2,
+        "anchor": "matched"
+      }
+    },
+    {
       "attack": "edit",
       "mode": "keyed",
       "anchored": false,
@@ -1043,6 +1142,94 @@
         "brokenAt": 4,
         "reason": "missing_entry"
       }
+    },
+    {
+      "attack": "prune",
+      "mode": "keyed",
+      "anchored": false,
+      "sql": [
+        "ALTER TABLE shipstack_audit_log_entries DISABLE TRIGGER USER",
+        "DELETE FROM shipstack_audit_log_entries\nWHERE tenant_id = 'acme' AND seq <= 2"
+      ],
+      "rows": [
+        {
+          "seq": 3,
+          "type": "invoices.refund.approved",
+          "actor": "user_sam",
+          "data": "{\"amount\":4800,\"currency\":\"EUR\"}",
+          "key": "k1",
+          "prev_hash": "bfa4019ff34711ed711b439986fb9d3873a63492b1259d6991444aed047d4091",
+          "hash": "310fe6412926db568a870e1a016f49009c5a0e5c0d4c45cdfc11d2cdfddea095"
+        },
+        {
+          "seq": 4,
+          "type": "exports.customers.created",
+          "actor": "user_sam",
+          "data": "{\"rows\":1204}",
+          "key": "k1",
+          "prev_hash": "310fe6412926db568a870e1a016f49009c5a0e5c0d4c45cdfc11d2cdfddea095",
+          "hash": "79c7d4d7c87b8484f064a166af79de4d871fc472fa68f7e9b9a9ade704a70eb1"
+        },
+        {
+          "seq": 5,
+          "type": "members.member.removed",
+          "actor": "user_ana",
+          "data": "{}",
+          "key": "k1",
+          "prev_hash": "79c7d4d7c87b8484f064a166af79de4d871fc472fa68f7e9b9a9ade704a70eb1",
+          "hash": "d30f71258ada409c7e7a2139e8782188771c69512e3d4afd459abedfa44a347e"
+        }
+      ],
+      "result": {
+        "ok": false,
+        "checked": 0,
+        "brokenAt": 2,
+        "reason": "unkeyed"
+      }
+    },
+    {
+      "attack": "prune",
+      "mode": "keyed",
+      "anchored": true,
+      "sql": [
+        "ALTER TABLE shipstack_audit_log_entries DISABLE TRIGGER USER",
+        "DELETE FROM shipstack_audit_log_entries\nWHERE tenant_id = 'acme' AND seq <= 2"
+      ],
+      "rows": [
+        {
+          "seq": 3,
+          "type": "invoices.refund.approved",
+          "actor": "user_sam",
+          "data": "{\"amount\":4800,\"currency\":\"EUR\"}",
+          "key": "k1",
+          "prev_hash": "bfa4019ff34711ed711b439986fb9d3873a63492b1259d6991444aed047d4091",
+          "hash": "310fe6412926db568a870e1a016f49009c5a0e5c0d4c45cdfc11d2cdfddea095"
+        },
+        {
+          "seq": 4,
+          "type": "exports.customers.created",
+          "actor": "user_sam",
+          "data": "{\"rows\":1204}",
+          "key": "k1",
+          "prev_hash": "310fe6412926db568a870e1a016f49009c5a0e5c0d4c45cdfc11d2cdfddea095",
+          "hash": "79c7d4d7c87b8484f064a166af79de4d871fc472fa68f7e9b9a9ade704a70eb1"
+        },
+        {
+          "seq": 5,
+          "type": "members.member.removed",
+          "actor": "user_ana",
+          "data": "{}",
+          "key": "k1",
+          "prev_hash": "79c7d4d7c87b8484f064a166af79de4d871fc472fa68f7e9b9a9ade704a70eb1",
+          "hash": "d30f71258ada409c7e7a2139e8782188771c69512e3d4afd459abedfa44a347e"
+        }
+      ],
+      "result": {
+        "ok": false,
+        "checked": 0,
+        "brokenAt": 2,
+        "reason": "unkeyed"
+      }
     }
   ],
   "transaction": {
@@ -1146,6 +1333,12 @@
           "hash": "4e2a62839965b246effb3ed26548fdbc763dfe9c379411f57001bb7c1df524ce"
         },
         "purgedThrough": 2
+      },
+      "oldAnchor": {
+        "ok": false,
+        "checked": 3,
+        "brokenAt": 1,
+        "reason": "anchor_purged"
       }
     },
     "redact": {

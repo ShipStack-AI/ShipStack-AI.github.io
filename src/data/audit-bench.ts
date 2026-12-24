@@ -84,7 +84,7 @@ export function frames(d: BenchData, c: Choice): Frame[] {
 }
 
 const DONE: Record<Attack, (c: Choice) => string> = {
-  edit: () => 'Entry 3 no longer produces the hash that entry 4 was cut to.',
+  edit: () => 'Entry 3 was changed, so its hash no longer matches the stored one.',
   delete: () => 'Entry 3 is gone, and verify() expects every position to be there.',
   rewrite: (c) =>
     c.mode === 'keyed'
@@ -150,7 +150,7 @@ export function view(d: BenchData, c: Choice, frame: Frame | null): View {
   let sql = '-- nobody has touched the table';
   let sqlNote = '';
   if (f.phase === 0) {
-    caption = f.recorded === N ? 'Five entries. Each one is hashed together with the hash before it.' : 'record() adds entries. Each hash is cut into the next piece.';
+    caption = f.recorded === N ? 'Five entries. Each one is hashed together with the hash before it.' : 'record() adds entries. Each one also stores the hash of the entry before it.';
   } else if (f.refused) {
     caption = 'The migration installs triggers that refuse the change.';
     sql = `${statement};`;

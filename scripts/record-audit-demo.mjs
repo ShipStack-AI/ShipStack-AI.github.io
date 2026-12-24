@@ -30,6 +30,7 @@ const migration = readFileSync(join(dir, 'migrations/0001_init.sql'), 'utf8');
 const T = 'acme';
 const ENTRIES = 'shipstack_audit_log_entries';
 const HEADS = 'shipstack_audit_log_heads';
+const CHECKPOINTS = 'shipstack_audit_log_checkpoints';
 const KEYS = [{ id: 'k1', secret: 'k'.repeat(32) }]; // a public demo key, not a secret
 
 const events = [
@@ -59,6 +60,7 @@ const rowsOf = async (client) =>
 const EDIT = `UPDATE ${ENTRIES}\nSET data = '{"amount":480,"currency":"EUR"}'\nWHERE tenant_id = 'acme' AND seq = 3`;
 const DELETE = `DELETE FROM ${ENTRIES}\nWHERE tenant_id = 'acme' AND seq = 3`;
 const CUT = `DELETE FROM ${ENTRIES}\nWHERE tenant_id = 'acme' AND seq > 3`;
+const PRUNE = `DELETE FROM ${ENTRIES}\nWHERE tenant_id = 'acme' AND seq <= 2`;
 const DISABLE = `ALTER TABLE ${ENTRIES} DISABLE TRIGGER USER`;
 
 const attacks = {
@@ -86,6 +88,15 @@ const attacks = {
     await client.query(`ALTER TABLE ${HEADS} DISABLE TRIGGER USER`);
     await client.query(`UPDATE ${HEADS} SET seq = 3, hash = $1 WHERE tenant_id = $2`, [stored[2].hash, T]);
     return [CUT];
+  },
+  // Remove the oldest entries and pretend a purge did it. Without the key, only a plain record can be forged.
+  prune: async (client, stored) => {
+    const forged = await createHasher([]).sealCheckpoint({ tenant: T, seq: 2, hash: stored[1].hash, createdAt: NOW });
+    await client.query(
+      `INSERT INTO ${CHECKPOINTS} (tenant_id, seq, hash, created_at, key_id, signature) VALUES ($1, 2, $2, $3, '', $4)`,
+      [T, forged.hash, NOW.toISOString(), forged.signature]);
+    await client.query(PRUNE);
+    return [PRUNE];
   },
 };
 
@@ -118,7 +129,7 @@ for (const mode of ['plain', 'keyed']) {
 
   // With the triggers in place the first statement of every attack is refused.
   refused = {};
-  for (const [attack, sql] of [['edit', EDIT], ['delete', DELETE], ['rewrite', EDIT], ['truncate', CUT]]) {
+  for (const [attack, sql] of [['edit', EDIT], ['delete', DELETE], ['rewrite', EDIT], ['truncate', CUT], ['prune', PRUNE]]) {
     const refusal = await pool.query(sql).then(() => null, (e) => ({ code: e.code, message: e.message }));
     if (!refusal) throw new Error(`the trigger should refuse: ${sql}`);
     refused[attack] = refusal;
@@ -157,11 +168,13 @@ for (const mode of ['plain', 'keyed']) {
     const verify = "await audit.verify({ tenantId: 'acme' })";
     const purged = await exec(purge);
     const afterPurge = await exec(verify);
+    // An anchor from before the purge, which now lies behind the checkpoint.
+    const oldAnchor = await audit.verify({ tenantId: T, anchor: { seq: 1, hash: stored[0].hash } });
     const redacted = await exec(record);
     operate = {
       query: { code: query, entries: queried.entries.map((e) => ({ seq: e.seq, type: e.type, actor: e.actor.id })) },
       jsonl: { code: exportCode, lines: exported.trimEnd().split('\n').map((l) => JSON.parse(l)) },
-      purge: { code: purge, result: purged, verifyCode: verify, verify: afterPurge },
+      purge: { code: purge, result: purged, verifyCode: verify, verify: afterPurge, oldAnchor },
       redact: { code: record, stored: redacted.data },
     };
   }

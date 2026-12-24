@@ -19,7 +19,7 @@ const data: BenchData = {
     truncate: demo.refused.truncate.message,
   },
   runs: Object.fromEntries(
-    demo.runs.map((run) => [
+    demo.runs.filter((run) => ATTACKS.some(([id]) => id === run.attack)).map((run) => [
       `${run.attack}/${run.mode}${run.anchored ? '/anchor' : ''}`,
       {
         sql: run.sql,
@@ -58,15 +58,23 @@ const phases = ['Record', 'Tamper', 'Verify'];
           <legend>What you set up beforehand</legend>
           <div class="opts__row">
             <label class="tick">
-              <input type="checkbox" name="keyed" autocomplete="off" />
+              <input type="checkbox" name="keyed" autocomplete="off" aria-describedby="hint-keyed" />
               <span>HMAC key</span>
             </label>
             <label class="tick">
-              <input type="checkbox" name="anchored" autocomplete="off" />
+              <input type="checkbox" name="anchored" autocomplete="off" aria-describedby="hint-anchored" />
               <span>Saved anchor</span>
             </label>
           </div>
         </fieldset>
+        <div class="hints">
+          <p id="hint-keyed">
+            <b>HMAC key</b> A secret that only your app has.
+          </p>
+          <p id="hint-anchored">
+            <b>Saved anchor</b> A copy of the last hash, kept outside this database.
+          </p>
+        </div>
       </div>
     )
   }
@@ -222,7 +230,7 @@ const phases = ['Record', 'Tamper', 'Verify'];
       flag(anchor, 'data-on', choice.anchored);
       flag(anchor, 'data-bad', v.anchorBad);
       const { hash } = data.chains[choice.mode].at(-1)!;
-      text('.anchor__text', choice.anchored ? `Anchor kept elsewhere: entry 5, ${hash.slice(0, 8)}` : 'No anchor saved');
+      text('.anchor__text', choice.anchored ? `Anchor: entry 5, ${hash.slice(0, 8)}` : 'No anchor saved');
       text('.anchor__mark', v.anchorBad ? 'does not fit' : '');
       bench!.dataset.verdict = v.verdict;
       text('.caption', v.caption);
@@ -234,9 +242,11 @@ const phases = ['Record', 'Tamper', 'Verify'];
       const atEnd = index === list.length - 1;
       play.dataset.icon = playing ? 'pause' : 'play';
       text('.play__text', playing ? 'Pause' : atEnd ? 'Replay' : 'Play');
-      if (atEnd && announce) {
-        const label = ATTACKS.find(([id]) => id === choice.attack)![1];
-        text('.bench__status', `${label}: ${VERDICT[v.verdict]}. ${v.caption}`);
+      // Without motion a phase is shown at once and nothing follows, so each one is announced.
+      if (announce && (atEnd || calm.matches)) {
+        const attack = ATTACKS.find(([id]) => id === choice.attack)![1];
+        const label = ['Record', `Tamper, ${attack}`, `${attack}: ${VERDICT[v.verdict]}`][v.phase];
+        text('.bench__status', `${label}. ${v.caption}`);
       }
     }
 
@@ -313,7 +323,13 @@ const phases = ['Record', 'Tamper', 'Verify'];
 
     if (calm.matches) run(2);
     else io?.observe($('.chain'));
-    calm.addEventListener('change', () => calm.matches && run(2));
+    calm.addEventListener('change', () => {
+      if (!calm.matches) return;
+      io?.disconnect();
+      // Play is hidden without motion, so keep the focus in the demo.
+      if (document.activeElement === play) phaseButtons[2]!.focus();
+      run(2);
+    });
   }
 </script>
 
@@ -394,6 +410,23 @@ const phases = ['Record', 'Tamper', 'Verify'];
   .opt input:focus-visible + span {
     outline: 2px solid var(--signal);
     outline-offset: 3px;
+  }
+  .hints {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 2px;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .hints p {
+    margin: 0;
+    max-width: none;
+  }
+  .hints b {
+    font-weight: 600;
+    color: var(--ink);
   }
   .tick + .tick {
     border-left: 1px solid var(--line-strong);
@@ -553,6 +586,7 @@ const phases = ['Record', 'Tamper', 'Verify'];
     border: 1.5px dashed var(--ink-3);
     border-top-color: transparent;
     font-size: 0.75rem;
+    white-space: nowrap;
     color: var(--ink-3);
   }
   .anchor[data-on] {
@@ -709,7 +743,8 @@ const phases = ['Record', 'Tamper', 'Verify'];
       font-size: 0.75rem;
     }
     .link__detail,
-    .link__proof {
+    .link__proof,
+    .anchor {
       font-size: 0.6875rem;
     }
     .link__proof {

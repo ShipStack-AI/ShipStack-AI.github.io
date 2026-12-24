@@ -22,6 +22,7 @@ const attacks = [
   ['delete', 'Delete entry 3'],
   ['rewrite', 'Edit entry 3 and rebuild every later hash'],
   ['truncate', 'Cut off entries 4 and 5 and move the head back'],
+  ['prune', 'Delete entries 1 and 2 behind a forged purge record'],
 ];
 const matrix = attacks.map(([id, label]) => ({
   label,
@@ -30,6 +31,7 @@ const matrix = attacks.map(([id, label]) => ({
 
 const [committed, failed] = demo.transaction.runs;
 const { operate } = demo;
+const purgedReason = operate.purge.oldAnchor.reason;
 const uses = [
   {
     title: 'Ask one tenant’s log',
@@ -45,7 +47,7 @@ const uses = [
   },
   {
     title: 'Delete old entries, keep the proof',
-    body: 'purge() checks the entries first, then leaves a checkpoint behind. The rest of the chain continues from there and still verifies.',
+    body: 'purge() checks the entries first, then leaves a checkpoint from which the rest of the chain continues. Verify with your anchor right before each purge, and save a new anchor right after it.',
     code: `${operate.purge.code}\n${operate.purge.verifyCode}`,
     out: `${literal(operate.purge.result)}\n${literal(operate.purge.verify)}`,
   },
@@ -86,6 +88,8 @@ const limits = [
   ['It detects, it does not prevent.', 'Triggers refuse changes, but a table owner can switch them off. After that, only verify() tells you, and only if you run it.'],
   ['Plain hashes can be rebuilt.', 'Use an HMAC key from the first entry; a key cannot be added to an existing chain. Your own servers hold the key, so it does not protect against them.'],
   ['A cut-off end needs an anchor.', 'Save the head that verify() returns somewhere the database admin cannot change. Entries added after the last anchor can still be cut off.'],
+  ['Old entries can be removed behind a forged purge record.', 'Only a key catches that every time. On a plain chain, an anchor helps only if the forged record goes past it, so also compare purgedThrough with the purges you ran.'],
+  ['A purge can outdate your anchor.', `Once a purge goes past the anchor, the anchor proves nothing. A plain chain then fails with ${purgedReason}; a keyed one passes and reports anchor: 'purged'.`],
   ['Single entries cannot be erased.', 'That matters for privacy requests. Store pseudonymous ids and delete the mapping instead.'],
   ['One tenant writes one entry at a time.', 'Recording inside a transaction makes that tenant’s other writers wait. By default they give up after 10 seconds. Record last, just before the commit.'],
   ['Events from other parts can get lost.', 'If the store is down, a sink event is dropped unless you handle onSinkError or put a queue in between.'],
@@ -133,7 +137,7 @@ const limits = [
   <section class="section" aria-labelledby="catch-title">
     <div class="wrap">
       <SectionHead no="01" kicker="Test results" title="What it catches, and what gets past." id="catch-title">
-        Four attacks by somebody who owns the tables, against four setups. Each cell is what <code>verify()</code>
+        Five attacks by somebody who owns the tables, against four setups. Each cell is what <code>verify()</code>
         returned.
       </SectionHead>
       <div class="matrix">
@@ -153,7 +157,7 @@ const limits = [
                   {r.cells.map((c, i) => (
                     <td class:list={{ missed: c.ok }} data-col={setups[i]!.label}>
                       <strong>{c.ok ? 'Not detected' : `Caught at entry ${c.brokenAt}`}</strong>
-                      <code>{c.ok ? 'ok: true' : c.reason}</code>
+                      <code>{c.ok ? `ok: true${c.anchor ? `, anchor: '${c.anchor}'` : ''}` : c.reason}</code>
                     </td>
                   ))}
                 </tr>

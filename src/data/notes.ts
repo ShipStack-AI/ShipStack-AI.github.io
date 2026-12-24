@@ -7,3 +7,6 @@ export const allNotes = async () =>
 export const longDate = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+
+/** A test file as a note shows it: without its imports. */
+export const withoutImports = (source: string) => source.replace(/^(?:import .*\n)+/, '').trim();

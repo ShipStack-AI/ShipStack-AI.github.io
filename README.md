@@ -44,7 +44,7 @@ In the drawing a project is a ship and its parts are the blocks of the hull: on 
 
 ## Notes
 
-A note is one file in `src/content/notes/`; its name is its address, `/notes/<name>/`. The index, the RSS feed (`/notes/feed.xml`), `llms.txt` and the line on the home page follow. Run `pnpm build && pnpm gen:images` to draw its social card, `public/og-<name>.png`. SQL shown in a note is imported from `examples/`, where its test is.
+A note is one file in `src/content/notes/`; its name is its address, `/notes/<name>/`. The index, the RSS feed (`/notes/feed.xml`), `llms.txt` and the line on the home page follow. Run `pnpm build && pnpm gen:images` to draw its social card, `public/og-<name>.png`; a drawing for the card goes into `noteDrawings` in that script. Code shown in a note is imported from `examples/`, where its test is.
 
 ## Content and honesty
 

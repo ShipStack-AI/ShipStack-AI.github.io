@@ -1,0 +1,83 @@
+---
+// The same three steps in two orders, and whose password works at the end. The tested result is in
+// examples/tests-that-expect-bugs/signup.
+const panels = [
+  { title: 'The old test', steps: ['Owner signs up', 'Attacker signs up', 'Owner opens the link'], end: 'The owner’s password works.', bad: false },
+  { title: 'Not tested', steps: ['Attacker signs up', 'Owner signs up', 'Owner opens the link'], end: 'The attacker’s password works.', bad: true },
+];
+---
+
+<figure class="so">
+  <div class="so__panels">
+    {panels.map((p) => (
+      <div>
+        <p class="so__title">{p.title}</p>
+        <ol>
+          {p.steps.map((s) => <li class:list={[s.startsWith('Attacker') && 'so__attacker']}>{s}</li>)}
+        </ol>
+        <p class:list={['so__end', p.bad && 'so__end--bad']}>{p.end}</p>
+      </div>
+    ))}
+  </div>
+  <figcaption>The same code and the same steps. Only the order of the first two is different.</figcaption>
+</figure>
+
+<style>
+  .so {
+    margin-inline: 0;
+    padding: var(--s3);
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+  }
+  .so__panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: var(--s3);
+  }
+  .so .so__title {
+    margin-bottom: 12px;
+    font-weight: 700;
+  }
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+    border: 1px solid var(--line-strong);
+  }
+  .so li {
+    display: flex;
+    gap: 12px;
+    padding: 9px 12px;
+    border-top: 0;
+    counter-increment: step;
+  }
+  .so li + li {
+    border-top: 1px solid var(--line-strong);
+  }
+  li::before {
+    content: counter(step);
+    font-family: var(--font-mono);
+    color: var(--ink-2);
+  }
+  .so__attacker {
+    font-weight: 700;
+  }
+  .so .so__end {
+    padding: 10px 12px;
+    border: 1px solid var(--ink);
+    border-top-width: 2px;
+    font-weight: 700;
+  }
+  .so .so__end--bad {
+    background: var(--signal);
+    color: var(--on-signal);
+  }
+  figcaption {
+    margin-top: var(--s2);
+    padding-top: 12px;
+    border-top: 1px solid var(--line-strong);
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+</style>

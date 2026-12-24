@@ -33,7 +33,7 @@ const rows: { k: string; v: [string, string, string]; win?: 0 | 1 | 2 }[] = [
     k: 'Scope today',
     v: [
       built === modules.length
-        ? `${modules.length} small backend parts at v0.1. No UI. Auth is email and password only: no OAuth, passkeys, MFA or organizations.`
+        ? `${modules.length} small backend parts at v0.1. No UI. Auth has email and password, Google, GitHub and optional two-step sign-in: no other built-in providers, no passkeys, no organizations.`
         : `${modules.length} parts planned, ${built} built. Backend only, no UI.`,
       'A whole app on day one: UI, auth, billing, landing page',
       'Deep and polished in one domain: social login, SSO, dashboards, support',

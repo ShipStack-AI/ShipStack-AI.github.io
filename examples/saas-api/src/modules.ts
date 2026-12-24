@@ -84,6 +84,10 @@ export async function createModules(config: Config, pool: pg.Pool, overrides: Ov
       await notifications.notify({ to: mail.to, template: 'accountExists' });
       return;
     }
+    if (mail.type !== 'verify_email' && mail.type !== 'password_reset') {
+      // The other types only occur with auth's oauth and mfa options, which this example leaves off.
+      throw new Error(`no template for auth email ${mail.type}`);
+    }
     const template = mail.type === 'verify_email' ? 'verifyEmail' : 'resetPassword';
     await notifications.notify({ to: mail.to, template, data: { token: mail.token } });
   }

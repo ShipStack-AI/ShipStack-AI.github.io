@@ -14,7 +14,7 @@ const prev = modules[(i - 1 + modules.length) % modules.length]!;
 const next = modules[(i + 1) % modules.length]!;
 ---
 
-<Base title={`${m.part} ${m.name} · ShipStack AI`} description={m.purpose} ogTitle={`${m.part} ${m.name}`} publicLinksOnly={m.sourcePublic === false}>
+<Base title={`${m.part} ${m.name} · ShipStack AI`} description={m.purpose} ogTitle={`${m.part} ${m.name}`}>
   <article class="ds wrap">
     <nav class="ds__crumbs label" aria-label="Breadcrumb">
       <a href={`${base}/#parts`}>Parts bin</a> / <span aria-current="page">{m.part}</span>
@@ -39,7 +39,7 @@ const next = modules[(i + 1) % modules.length]!;
           <div><dt class="label">Adapters</dt><dd>{m.adapters.join(', ')}</dd></div>
           {m.spec.map(([k, v]) => <div><dt class="label">{k}</dt><dd>{v}</dd></div>)}
           <div><dt class="label">npm</dt><dd>{m.published ? <a href={npmUrl(m)}>{m.pkg}</a> : 'not published yet'}</dd></div>
-          <div><dt class="label">Source</dt><dd>{m.sourcePublic === false ? 'repository not public yet' : <a href={repoUrl(m)} rel="noopener">github.com/ShipStack-AI/{m.repo}</a>}</dd></div>
+          <div><dt class="label">Source</dt><dd>{m.sourcePublic ? <a href={repoUrl(m)} rel="noopener">github.com/{m.snapshot.repo}</a> : 'repository not public yet'}</dd></div>
         </dl>
         <h2 class="label label--ink ds__def-h">Deferred (not in v0.1)</h2>
         <ul class="ds__deferred">{m.deferred.map((d) => <li>{d}</li>)}</ul>
@@ -50,10 +50,10 @@ const next = modules[(i + 1) % modules.length]!;
         <CodeBlock
           code={code(m)}
           label={m.snapshot.path}
-          note={`${m.note ? `${m.note} ` : ''}Verbatim from ShipStack-AI/${m.repo}@${shortRef(m)}, relative imports rewritten to package paths.`}
+          note={`${m.note ? `${m.note} ` : ''}Verbatim from ${m.snapshot.repo}@${shortRef(m)}, relative imports rewritten to package paths.`}
         />
         {
-          m.sourcePublic !== false && (
+          m.sourcePublic && (
             <p class="ds__src mono">
               <a href={commitUrl(m)} rel="noopener">View this file at {shortRef(m)} on GitHub ↗</a>
             </p>

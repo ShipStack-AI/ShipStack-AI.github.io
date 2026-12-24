@@ -54,8 +54,8 @@ const rows: [string, string][] = [
         <button class="copy" type="button" data-copy={install} aria-label="Copy install command">Copy</button>
       </div>
       <p class="install__note mono">
-        Not on npm yet. The first publish happens at 0.1.0; until then, install from the
-        <a href={`${GITHUB_ORG}/${featured.repo}`}>{featured.name} repo</a>.
+        Not on npm yet, so this command fails until the first release at 0.1.0.
+        {!featured.sourcePublic && 'The module repositories are not public yet.'}
       </p>
 
       <div class="hero__cta">

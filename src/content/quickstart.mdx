@@ -44,12 +44,15 @@ const signInLimiter = createRateLimiter({
   store: memoryStore(),
   algorithm: slidingWindow(5, '1m'),
 });
+let token = '';
 const auth = createAuth({
   store: authMemoryStore(),
   hasher: argon2Hasher(),
   rateLimiter: signInLimiter, // guards sign-in, sign-up and password reset
   clientIp: (req) => req.headers.get('x-real-ip') ?? undefined,
-  requireEmailVerification: false, // until sendEmail is wired to notifications
+  sendEmail: (mail) => {
+    if (mail.type === 'verify_email') token = mail.token; // a real app mails a link with it
+  },
 });
 
 app.on(['GET', 'POST'], '/auth/*', (c) => auth.handler(c.req.raw));
@@ -59,17 +62,24 @@ app.get('/api/me', async (c) => {
 });
 ```
 
+Sign-up takes only an email address. The emailed link opens a page of yours, where the person chooses a password. Without `sendEmail`, nobody can finish signing up.
+
 </li>
 <li>
 
 ### Prove it
 
 ```ts
-const creds = JSON.stringify({ email: 'ann@example.com', password: 'correct horse battery staple' });
+const email = 'ann@example.com';
+const password = 'correct horse battery staple';
 const ip = { 'x-real-ip': '203.0.113.7' }; // stands in for your proxy
-const json = { ...ip, 'content-type': 'application/json' };
-await app.request('/auth/sign-up', { method: 'POST', body: creds, headers: json }); // 202
-const res = await app.request('/auth/sign-in', { method: 'POST', body: creds, headers: json });
+const headers = { ...ip, 'content-type': 'application/json' };
+const post = (path: string, body: object) =>
+  app.request(path, { method: 'POST', body: JSON.stringify(body), headers });
+
+await post('/auth/sign-up', { email }); // 202, and the email is sent
+await post('/auth/verify-email', { token, password }); // 200, what the page behind the link sends
+const res = await post('/auth/sign-in', { email, password }); // 200
 const cookie = res.headers.get('set-cookie')!.split(';')[0]!;
 (await app.request('/api/me', { headers: ip })).status; // 401
 (await app.request('/api/me', { headers: { ...ip, cookie } })).status; // 200

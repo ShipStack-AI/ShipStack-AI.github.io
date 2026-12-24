@@ -61,6 +61,7 @@ export const modules: Module[] = [
     status: 'built',
     published: false,
     spec: [
+      ['Sign-up', 'takes an email; the emailed link sets the password'],
       ['Passwords', 'argon2id, m=19456 t=2 p=1'],
       ['Sessions', '7d idle, 30d absolute'],
       ['Cookie', '__Host- prefixed, SameSite=Lax'],
@@ -68,7 +69,7 @@ export const modules: Module[] = [
     ],
     deferred: ['more built-in providers', 'magic links', 'passkeys', 'organizations', 'JWTs'],
     snapshot: auth,
-    excerpt: [1, 13],
+    excerpt: [1, 20],
     note: 'Ships as 0.1.0-beta: internally security-reviewed, not independently audited. Google, GitHub and two-step sign-in have automated tests, but have not been tried with the real providers or authenticator apps yet.',
   },
   {

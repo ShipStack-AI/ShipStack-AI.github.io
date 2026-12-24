@@ -7,12 +7,13 @@ Teams own projects. Read it in this order, about 15 minutes:
 | --- | --- |
 | [`src/modules.ts`](src/modules.ts) | The wiring. Every module is created here. |
 | [`src/app.ts`](src/app.ts) | The routes, session, CSRF check, permissions, plan limit. |
+| [`src/pages.ts`](src/pages.ts), [`src/emails.ts`](src/emails.ts) | The page where a user chooses a password, and the emails that link to it. |
 | [`test/smoke.test.ts`](test/smoke.test.ts) | The whole story as one test, over HTTP. |
 | [`src/config.ts`](src/config.ts), [`src/db.ts`](src/db.ts) | Settings and migrations. |
 
 | Module | Used for |
 | --- | --- |
-| auth | sign-up, email verification, sign-in, sessions, password reset |
+| auth | sign-up by email, a password chosen through the emailed link, sign-in, sessions, password reset |
 | rbac | `owner`, `admin` and `member`, per team |
 | rate-limit | auth attempts (per IP and email), auth requests per IP, project creation per user |
 | notifications + jobs | emails are queued in Postgres and sent by a worker |
@@ -43,7 +44,7 @@ pnpm local           # starts Postgres with docker compose, migrates, serves loc
 If the clones are elsewhere, set `SHIPSTACK_MODULES_DIR`. To use your own Postgres instead of
 Docker, give it an empty database: `DATABASE_URL=postgres://... pnpm dev`.
 
-`pnpm local` and `pnpm dev` set `DEV_MODE=true`: emails (with their tokens) are printed to the
+`pnpm local` and `pnpm dev` set `DEV_MODE=true`: emails (with their links) are printed to the
 console, billing is fake and anyone who may manage a team's billing can upgrade it for free. It is
 refused unless the app is on localhost. `pnpm start` runs without it and needs real settings, listed
 in [`.env.example`](.env.example).
@@ -52,10 +53,13 @@ in [`.env.example`](.env.example).
 
 ```sh
 json='content-type: application/json'
-curl -H "$json" -d '{"email":"ada@example.com","password":"correct horse battery staple"}' localhost:3000/auth/sign-up
+curl -H "$json" -d '{"email":"ada@example.com"}' localhost:3000/auth/sign-up
 
-# The server prints the email. Copy the token from it.
-curl -H "$json" -d '{"token":"PASTE"}' localhost:3000/auth/verify-email
+# The server prints the email. Open its link in a browser and choose this password:
+#   correct horse battery staple
+# Or do what the page does, with the token from the link:
+curl -H "$json" -d '{"token":"PASTE","password":"correct horse battery staple"}' localhost:3000/auth/verify-email
+
 curl -c cookies -H "$json" -d '{"email":"ada@example.com","password":"correct horse battery staple"}' localhost:3000/auth/sign-in
 
 curl -b cookies -H "$json" -d '{"name":"Acme"}' localhost:3000/teams      # note the team id
@@ -66,11 +70,17 @@ curl -b cookies -H "$json" -d '{"name":"First"}' localhost:3000/teams/$team/proj
 curl -b cookies -H "$json" -d '{}' localhost:3000/dev/teams/$team/upgrade
 ```
 
+Sign-up takes only the email address, and refuses a password. Whoever opens the emailed link chooses
+the password. A password reset works the same way: post `{"email":"..."}` to
+`/auth/password-reset/request` and open the link. A link works once and for one hour; post the email to
+`/auth/verify-email/resend` for another sign-up link.
+
 ## Routes
 
 | Route | Needs |
 | --- | --- |
 | `/auth/*` | see the auth README |
+| `GET /verify-email`, `GET /reset-password` | nothing; the page asks for a password and posts it with the token from the link |
 | `POST /teams` | a session |
 | `POST /teams/:team/members` `{email, role}` | `members:manage` |
 | `GET`, `POST /teams/:team/projects` | `projects:read`, `projects:create` |
@@ -108,7 +118,7 @@ Stripe are set. That does not fix these, which are yours to change:
 - Uploaded files live in memory and disappear on restart. Use the S3 adapter.
 - Behind a reverse proxy, set `TRUSTED_PROXY_HOPS` to the number of proxies of your own, or everyone
   shares one rate limit. The client address is read from the right of `X-Forwarded-For`.
-- Email jobs hold the verification or reset token in clear text in the `pgboss` tables. A finished
+- Email jobs hold the emailed link, with its token, in clear text in the `pgboss` tables. A finished
   job is deleted about an hour later (cleanup runs every 5 minutes). A job that never ran, for
   example with no worker, can stay for 14 days. Restrict who can read that schema.
 - Outbound webhooks are queued after the project is saved, not in the same transaction.

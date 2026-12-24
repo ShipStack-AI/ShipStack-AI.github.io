@@ -2,14 +2,14 @@
 
 The marketing site for [ShipStack AI](https://github.com/ShipStack-AI): backend building blocks for TypeScript that you install, read and own. **Parts, not platforms.**
 
-It is a single long landing page plus one datasheet page per module (`/modules/<name>/`), styled as an industrial parts catalog.
+It is a single long landing page plus one datasheet page per module (`/modules/<name>/`) and a page about audit-log with a demo (`/audit-log/`), styled as an industrial parts catalog.
 
 ## Stack
 
 - [Astro 5](https://astro.build) static output, MDX for long-form content, Shiki for highlighting (two custom themes in `src/data/shiki-themes.mjs`).
 - Hand-written CSS with custom properties. No Tailwind, no UI framework.
 - Fonts (Space Grotesk, JetBrains Mono) are self-hosted from `@fontsource-variable`, latin subset only. The site makes no third-party requests and sets no cookies.
-- About 2.5 KB of inline JS: theme toggle, tab switcher, copy buttons, closing the mobile menu and the wiring diagram draw-in. Everything works without JS (the mobile menu is a native `<details>`).
+- About 2.5 KB of inline JS: theme toggle, tab switcher, copy buttons, closing the mobile menu and the wiring diagram draw-in. `/audit-log/` adds the script of its demo. Everything is readable without JS (the mobile menu is a native `<details>`, the demo shows its finished run).
 
 ## Develop
 
@@ -27,11 +27,11 @@ pnpm gen:images     # re-render the OG image and icons (needs Playwright)
 
 ## Examples
 
-[`examples/saas-api`](examples/saas-api) is a small Hono and Postgres API that uses all eight modules together. It is its own pnpm project: the site's build, lockfile and deployment do not include it, and CI does not run it, because the module packages are not on npm yet and their repositories are private: visitors can read the example, not run it.
+[`examples/saas-api`](examples/saas-api) is a small Hono and Postgres API that uses the first eight modules together. It is its own pnpm project: the site's build, lockfile and deployment do not include it, and CI does not run it, because the module packages are not on npm yet and their repositories are private: visitors can read the example, not run it.
 
 ## Content and honesty
 
-Everything the site says about modules comes from **`src/data/modules.ts`**: status (`built` / `in-progress`), the `published` flag for npm, spec rows and the deferred list (taken from each module's README), and the card excerpt range. All eight parts are at v0.1 and none is on npm yet, so no page links to npm and the hero says "Not on npm yet". Hero counts, section titles, the comparison table and the footer are derived from the same data.
+Everything the site says about modules comes from **`src/data/modules.ts`**: status (`built` / `in-progress`), the `published` flag for npm, spec rows and the deferred list (taken from each module's README), and the card excerpt range. All ten parts are at v0.1 and none is on npm yet, so no page links to npm and the hero says "Not on npm yet". `sourcePublic: false` marks a part whose repository is private, so its card and datasheet do not link to it. Hero counts, section titles, the comparison table and the footer are derived from the same data.
 
 ### Snippets
 
@@ -55,6 +55,16 @@ Then review the diff: if an example changed length, adjust its `excerpt` range i
 
 The quickstart (`src/content/quickstart.mdx`) was run as written against the auth and rate-limit commits named on the page, with Hono's `app.request()`: anonymous `/api/me` returns 401, sign-up 202, and `/api/me` with the session cookie 200. The "One shape" constructors were type-checked and run against the jobs, file-storage and rbac commits. Rules for copy: no invented users, testimonials, benchmarks, logos or prices; the comparison table compares categories and says where we lose.
 
+### The audit-log demo
+
+Every hash, error and result on `/audit-log/` comes from a real run of the module on Postgres, recorded in `src/data/audit-demo.json`. The page never computes a hash or a verdict itself. The transaction example (`examples/audit-log/approve-refund.ts`) runs in the same recording. To record again, build a clean checkout of audit-log and point the script at an empty database that you can throw away:
+
+```sh
+DATABASE_URL=postgres://localhost/audit_demo node scripts/record-audit-demo.mjs /path/to/audit-log
+```
+
+Clock and ids are fixed, so the same commit always gives the same file. Facts about other products on that page carry the date they were checked.
+
 ### Images
 
 `public/og.png` (1200x630), `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `favicon-32.png` are rendered from HTML by `pnpm gen:images` (Playwright) and committed. `favicon.svg` follows the OS color scheme.
@@ -71,7 +81,7 @@ The quickstart (`src/content/quickstart.mdx`) was run as written against the aut
 
 On screens up to 860px the wiring diagram becomes one straight run per connection, readable without scrolling, and code wraps below 560px. Wider code blocks scroll with a soft edge showing hidden content.
 
-Spacing is an 8px scale (`--s1` = 8px to `--s16` = 128px) and the page background is a visible 8px/64px grid. Motion is limited to cards lifting 4px on hover and the wiring diagram drawing in once on scroll; both are off under `prefers-reduced-motion`. The theme follows the OS and can be toggled; the choice is kept in `localStorage`.
+Spacing is an 8px scale (`--s1` = 8px to `--s16` = 128px) and the page background is a visible 8px/64px grid. Motion is limited to cards lifting 4px on hover, the wiring diagram drawing in once on scroll with one event per part travelling to audit-log, and the audit-log demo, which plays once and can be paused, stepped and replayed. Nothing loops. All of it is off under `prefers-reduced-motion`, where the demo shows each end state directly. The theme follows the OS and can be toggled; the choice is kept in `localStorage`.
 
 ## Deploy and base path
 
@@ -92,13 +102,13 @@ Set `SITE_URL` under Settings > Secrets and variables > Actions > Variables and 
 
 ```
 src/
-  components/   Hero, PartsBin, OneShape, Wiring, Quickstart, Compare, Principles, Header, Footer, CodeBlock, SectionHead
+  components/   Hero, PartsBin, AuditBench, OneShape, Wiring, Quickstart, Compare, Principles, Header, Footer, CodeBlock, SectionHead
   content/      quickstart.mdx
-  data/         modules.ts (single source of truth), snippet-sources.json, snippets/, shiki-themes.mjs
+  data/         modules.ts (single source of truth), snippet-sources.json, snippets/, audit-demo.json (recorded), audit-bench.ts (demo steps), shiki-themes.mjs
   layouts/      Base.astro
-  pages/        index.astro, modules/[slug].astro, 404.astro
+  pages/        index.astro, audit-log.astro, modules/[slug].astro, 404.astro
   styles/       global.css (tokens, primitives)
-scripts/        sync-snippets.mjs, screenshots.mjs, gen-images.mjs
+scripts/        sync-snippets.mjs, record-audit-demo.mjs, screenshots.mjs, gen-images.mjs
 ```
 
 ## License

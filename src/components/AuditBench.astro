@@ -444,6 +444,9 @@ const phases = ['Record', 'Tamper', 'Verify'];
     min-width: 0;
     line-height: 1.35;
   }
+  .link__what {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .link__type {
     font-size: 0.8125rem;
     font-weight: 700;
@@ -454,6 +457,10 @@ const phases = ['Record', 'Tamper', 'Verify'];
     font-size: 0.75rem;
     color: var(--ink-2);
     white-space: nowrap;
+  }
+  .link__data {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .link__proof {
     justify-items: end;
@@ -502,8 +509,8 @@ const phases = ['Record', 'Tamper', 'Verify'];
   .seam {
     display: block;
     /* Side strokes are centred on the edge; the rows draw theirs inside. */
-    width: calc(100% - 1.5px);
-    margin-inline: 0.75px;
+    width: calc(100% - 2px);
+    margin-inline: 1px;
     height: 20px;
     overflow: visible;
   }
@@ -614,7 +621,7 @@ const phases = ['Record', 'Tamper', 'Verify'];
   }
   .caption {
     min-height: 3em;
-    margin-top: 12px;
+    margin-block: 12px 8px;
     font-family: var(--font-sans);
     font-size: 1rem;
   }
@@ -675,12 +682,17 @@ const phases = ['Record', 'Tamper', 'Verify'];
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  @media (max-width: 640px) {
+  @container (max-width: 600px) {
+    .out__pane {
+      height: 200px;
+    }
+  }
+  @container (max-width: 480px) {
     .opts__row {
       display: grid;
       grid-template-columns: 1fr 1fr;
     }
-    .opt:nth-child(odd) {
+    .opt + .opt:nth-child(odd) {
       border-left: 0;
     }
     .opt:nth-child(n + 3) {
@@ -717,16 +729,24 @@ const phases = ['Record', 'Tamper', 'Verify'];
     .phase__no {
       display: none;
     }
+    .caption {
+      min-height: 4.5em;
+    }
     .out {
       grid-template-columns: minmax(0, 1fr);
     }
     .out__pane {
-      height: 172px;
+      height: 200px;
     }
     .out__pane + .out__pane {
-      height: 132px;
+      height: 160px;
       border-left: 0;
       border-top: 1px solid var(--line-strong);
+    }
+  }
+  @container (max-width: 320px) {
+    .out__pane {
+      height: 236px;
     }
   }
 </style>

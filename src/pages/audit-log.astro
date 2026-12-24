@@ -80,10 +80,6 @@ const rows: { k: string; v: string[] }[] = [
     k: 'Price and license',
     v: ['MIT. You run the database', 'Your time', '$125 a month per SIEM connection, $99 a month per million events stored', 'Apache 2.0. You run the service'],
   },
-  {
-    k: 'Today',
-    v: ['v0.1, not published, no independent audit', 'As good as your tests', 'Available', 'Available'],
-  },
 ];
 
 const limits = [
@@ -111,7 +107,7 @@ const limits = [
       <h1 id="al-title">Change one row. The chain shows which<span class="dot">.</span></h1>
       <p class="hero__sub">
         audit-log records who did what in your own Postgres. Each entry is hashed together with the one before it, so a
-        later change can be found. Some attacks still get through. Try all four.
+        later change can be found. The demo runs four attacks, and some still get through.
       </p>
       <div class="hero__cta">
         <a class="btn btn--signal" href="#bench" data-run-bench>Run the demo</a>
@@ -155,7 +151,7 @@ const limits = [
                   <th scope="row">{r.label}</th>
                   {r.cells.map((c, i) => (
                     <td class:list={{ missed: c.ok }} data-col={setups[i]!.label}>
-                      <strong>{c.ok ? 'Not detected' : `Entry ${c.brokenAt}`}</strong>
+                      <strong>{c.ok ? 'Not detected' : `Caught at entry ${c.brokenAt}`}</strong>
                       <code>{c.ok ? 'ok: true' : c.reason}</code>
                     </td>
                   ))}

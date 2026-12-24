@@ -24,11 +24,11 @@ body { width: var(--w); height: var(--h); background: #F4F1EA; color: #141414; f
 `;
 
 const og = `<!doctype html><style>${css}
-.f { position: absolute; inset: 40px; border: 1.5px solid #141414; padding: 48px 56px; display: flex; flex-direction: column; background: rgb(244 241 234 / .6); }
+.f { position: absolute; inset: 40px; border: 1.5px solid #141414; padding: 38px 56px 40px; display: flex; flex-direction: column; background: rgb(244 241 234 / .6); }
 .k { font-size: 18px; color: #3f3c36; display: flex; justify-content: space-between; }
-h1 { margin-top: 28px; font-size: 116px; line-height: .86; letter-spacing: -.055em; font-weight: 700; }
+h1 { margin-top: 20px; font-size: 112px; line-height: .86; letter-spacing: -.055em; font-weight: 700; }
 h1 b { color: #FF5B1F; }
-p { margin-top: 22px; font-size: 30px; color: #3f3c36; letter-spacing: -.01em; }
+p { margin-top: 18px; font-size: 30px; color: #3f3c36; letter-spacing: -.01em; }
 .bin { margin-top: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .c { border: 1.5px solid #141414; padding: 10px 10px 12px; font-size: 12px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; }
 .c b { display: block; color: #A8380C; font-size: 14px; margin-bottom: 6px; }

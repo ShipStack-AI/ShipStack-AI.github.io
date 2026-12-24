@@ -1,6 +1,6 @@
 // Text for /llms.txt and /llms-full.txt, the plain-text site for coding agents. Everything about a
 // module comes from modules.ts and the pinned snippets, so a new entry there shows up here too.
-import { code, GITHUB_ORG, type Module, modules, repoUrl, STATUS_LABEL, shortRef } from './modules';
+import { code, GITHUB_ORG, type Module, modules, STATUS_LABEL, shortRef } from './modules';
 
 // The quickstart page as Markdown source, without the HTML list it is laid out in.
 const [quickstartSource = ''] = Object.values(
@@ -11,13 +11,12 @@ const quickstart = quickstartSource
   .replace(/\n{3,}/g, '\n\n')
   .trim();
 
-// Fields that not every catalogue entry has to have.
-type Entry = Module & { sourcePublic?: false; page?: { path: string; label: string } };
+// `page` is a field that not every version of the catalogue has.
+type Entry = Module & { page?: { path: string; label: string } };
 const entries: Entry[] = modules;
 
 const unpublished = entries.filter((m) => !m.published);
 const cell = (text: string) => text.replace(/\|/g, '\\|');
-const source = (m: Entry) => (m.sourcePublic === false ? `ShipStack-AI/${m.repo}` : repoUrl(m));
 
 /** Subpaths come from each package.json `exports`, except the test suites. */
 const importPaths = (m: Entry) =>
@@ -69,7 +68,7 @@ ${list.join('\n')}
 ${pages.length > 0 ? `${pages.join('\n')}\n` : ''}
 ## Optional
 
-- [Example API](${GITHUB_ORG}/website/tree/main/examples/saas-api): a Hono and Postgres app that uses several modules together
+- [Example API](${GITHUB_ORG}/ShipStack-AI.github.io/tree/main/examples/saas-api): a Hono and Postgres app that uses several modules together
 - [GitHub organization](${GITHUB_ORG})
 `;
 }
@@ -81,10 +80,11 @@ function moduleSection(m: Entry, root: string): string {
     ['Adapters', `${m.adapters.join(', ')}. Reference: ${m.referenceAdapter}`],
     ...m.spec,
     ['Not included', m.deferred.join(', ')],
-    ['Clone from', `${m.snapshot.repo}`],
-    ['Source', source(m)],
+    // The name the repository has today: `m.repo` is the one it will have after a rename.
+    ['Repository', m.snapshot.repo],
     ['Datasheet', `${root}/modules/${m.slug}/`],
   ];
+  if (m.sourcePublic) facts.push(['Source', `https://github.com/${m.snapshot.repo}`]);
   if (m.page) facts.push([m.page.label, `${root}${m.page.path}`]);
   return `### ${m.name}
 
@@ -122,9 +122,9 @@ ${rows.join('\n')}
 ## Conventions that hold for every module
 
 - One factory per module (\`createRbac\`, \`createJobs\`) that takes one options object and returns a plain object. Options are checked immediately; \`ConfigError.issues\` lists every problem.
-- Adapters and stores come from subpaths, never from the package root. The memory ones lose everything on restart and are not shared between processes: use them for tests and development.
+- Production adapters and stores come from subpaths (\`/postgres\`, \`/redis\`, \`/s3\`, \`/smtp\`, \`/stripe\`), and each needs its SDK installed. Some packages also export their memory adapter from the root. The memory ones lose everything on restart and are not shared between processes: use them for tests and development.
 - Nothing reads \`process.env\` by itself. \`<module>ConfigFromEnv(process.env)\` returns settings; you still build the adapter.
-- Packages with a Postgres store ship SQL in \`migrations/\`. Run every file in order, in your own migration tool, before the first call. The \`client\` is anything with \`query(text, params)\`, such as a \`pg.Pool\`. Check that the connection URL is set, or \`pg\` silently tries localhost, and add \`pool.on('error', ...)\`, or a dropped idle connection ends the process. The exception is \`jobs\`: pg-boss creates its own tables.
+- Packages with a Postgres store ship SQL in \`migrations/\`. Run every file in order, in your own migration tool, before the first call. The \`client\` is anything with \`query(text, params)\`, such as a \`pg.Pool\`. Check that the connection URL is set, or \`pg\` silently tries localhost, and add \`pool.on('error', ...)\`, or a dropped idle connection ends the process. With \`ioredis\`, set \`maxRetriesPerRequest: 1\` and \`commandTimeout\`, or calls hang while Redis is down. The exception is \`jobs\`: pg-boss creates its own tables.
 - Errors have a stable \`code\` (\`rbac/forbidden\`), an HTTP \`status\` and \`retryable\`. Test them with \`isShipStackError(e)\`, not \`instanceof\`. Branch on \`code\`, never on the message, and do not send messages of 5xx errors to clients.
 - A failing store or provider throws. Treat a throw from a permission, key or rate limit check as "not allowed".
 - Take user ids and \`tenantId\` from a verified session or key, never from the request body, query or headers.
@@ -134,7 +134,7 @@ ${rows.join('\n')}
 Modules do not import each other. They fit together through a few plain shapes:
 
 - \`onEvent\`: every factory accepts \`onEvent: (event) => void | Promise<void>\` and calls it after a state change with \`{ type, id, occurredAt, actor?, subject?, tenantId?, data }\`. Modules log and swallow its errors, so a failed sink never fails the command and a lost event is only visible if the sink reports it.
-- \`tenantId\`: an optional label on most calls that ends up on the event. In rate-limit, file-storage, jobs, notifications and billing it does not isolate anything: put the tenant into keys, paths and idempotency keys yourself. In rbac and webhooks it does scope the call, and where a call requires it, it always does.
+- \`tenantId\`: an optional label on most calls that ends up on the event. In rate-limit, file-storage, jobs, notifications and billing it does not isolate anything: put the tenant into keys, paths and idempotency keys yourself. In rbac it scopes the check. In webhooks it scopes \`send()\` and \`listEndpoints()\`, but calls by id (\`getEndpoint\`, \`updateEndpoint\`, \`deleteEndpoint\`, \`listAttempts\`) check no tenant: load the endpoint and compare its \`tenantId\` first. Where a call requires \`tenantId\`, it always scopes.
 - \`queue\`: notifications and webhooks take any \`{ enqueue(name, payload, opts) }\`, which a jobs instance is. Then register \`jobs.worker('notifications.deliver', notifications.deliver)\` and \`jobs.worker('webhooks.deliver', webhooks.deliver)\`; without the worker nothing is delivered.
 - \`rateLimiter\`: takes any \`{ limit(key) }\`, which a rate-limit instance is.
 - \`Principal\`: \`{ id, roles?, tenantId? }\`, which rbac accepts and an auth session user is.

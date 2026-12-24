@@ -31,7 +31,9 @@ for (const slug of slugs) {
 
 for (const [name, text] of Object.entries(texts)) {
   expect(text.startsWith('# ShipStack AI\n\n> '), `${name} must start with a title and a summary`);
-  expect(!/undefined|\[object |<\/?(?:ol|li)\b|'\.\.\/src\//.test(text), `${name} has leftovers`);
+  expect(!/\[object |<\/?(?:ol|li)\b|'\.\.\/src\//.test(text), `${name} has leftovers`);
+  const prose = text.replace(/^```[\s\S]*?^```$/gm, '');
+  expect(!prose.includes('undefined'), `${name} prints a missing value`);
   expect((text.match(/^```/gm)?.length ?? 0) % 2 === 0, `${name} has an unclosed code block`);
   for (const [url] of text.matchAll(/https?:\/\/[^\s)`'"]+/g)) {
     if (!root || !url.startsWith(`${root}/`)) continue;

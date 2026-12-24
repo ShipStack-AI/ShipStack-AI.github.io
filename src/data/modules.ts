@@ -41,6 +41,8 @@ export interface Module {
   snapshot: Snapshot;
   /** 1-based inclusive line range of basic.ts shown on the card. */
   excerpt: [number, number];
+  /** Whether visitors can open the repository. llms.txt links the source only when this is true. */
+  sourcePublic?: boolean;
   /** Optional note shown under the code, e.g. for demo-only helpers. */
   note?: string;
 }

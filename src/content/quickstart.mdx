@@ -20,7 +20,9 @@ import { memoryStore } from '@shipstack-ai/rate-limit/memory';
 const limiter = createRateLimiter({ store: memoryStore(), algorithm: slidingWindow(10, '1m') });
 
 app.use('/api/*', async (c, next) => {
-  const result = await limiter.limit(`ip:${c.req.header('x-real-ip') ?? 'unknown'}`);
+  const ip = c.req.header('x-real-ip'); // set by your proxy, never passed on from the client
+  if (!ip) return c.text('Missing client address', 400); // no bucket shared by strangers
+  const result = await limiter.limit(`ip:${ip}`);
   rateLimitHeaders(result).forEach((value, name) => c.header(name, value));
   if (!result.success) return c.text('Too many requests', 429);
   await next();
@@ -37,10 +39,16 @@ import { createAuth } from '@shipstack-ai/auth';
 import { argon2Hasher } from '@shipstack-ai/auth/argon2';
 import { memoryStore as authMemoryStore } from '@shipstack-ai/auth/memory';
 
+// Its own, stricter limit: API traffic must not use up sign-in attempts.
+const signInLimiter = createRateLimiter({
+  store: memoryStore(),
+  algorithm: slidingWindow(5, '1m'),
+});
 const auth = createAuth({
   store: authMemoryStore(),
   hasher: argon2Hasher(),
-  rateLimiter: limiter, // the same part guards sign-in and password reset
+  rateLimiter: signInLimiter, // guards sign-in, sign-up and password reset
+  clientIp: (req) => req.headers.get('x-real-ip') ?? undefined,
   requireEmailVerification: false, // until sendEmail is wired to notifications
 });
 
@@ -58,12 +66,13 @@ app.get('/api/me', async (c) => {
 
 ```ts
 const creds = JSON.stringify({ email: 'ann@example.com', password: 'correct horse battery staple' });
-const json = { 'content-type': 'application/json' };
+const ip = { 'x-real-ip': '203.0.113.7' }; // stands in for your proxy
+const json = { ...ip, 'content-type': 'application/json' };
 await app.request('/auth/sign-up', { method: 'POST', body: creds, headers: json }); // 202
 const res = await app.request('/auth/sign-in', { method: 'POST', body: creds, headers: json });
-const cookie = res.headers.get('set-cookie')!.split(';')[0];
-(await app.request('/api/me')).status; // 401
-(await app.request('/api/me', { headers: { cookie } })).status; // 200
+const cookie = res.headers.get('set-cookie')!.split(';')[0]!;
+(await app.request('/api/me', { headers: ip })).status; // 401
+(await app.request('/api/me', { headers: { ...ip, cookie } })).status; // 200
 ```
 
 </li>

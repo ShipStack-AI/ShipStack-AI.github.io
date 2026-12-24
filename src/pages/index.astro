@@ -1,10 +1,12 @@
 ---
 import SectionHead from '../components/SectionHead.astro';
 import Slipway from '../components/Slipway.astro';
+import { allNotes } from '../data/notes';
 import { cap, judged, mainProject, PROJECT_STATUS, projects, type ProjectStatus, say } from '../data/projects';
 import Base from '../layouts/Base.astro';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const [latest] = await allNotes();
 const demos = projects.flatMap((p) => p.demos.map((d) => ({ ...d, no: p.no })));
 const undated = projects.filter((p) => p.status !== 'stopped' && !p.judgedOn);
 
@@ -176,6 +178,11 @@ const inState = (s: ProjectStatus) => projects.filter((p) => p.status === s);
           </ul>
         </div>
       </div>
+      {latest && (
+        <p class="latest">
+          We also write down what we learn. The latest note: <a href={`${base}/notes/${latest.id}/`}>{latest.data.title}</a>.
+        </p>
+      )}
     </div>
   </section>
 </Base>
@@ -477,6 +484,11 @@ const inState = (s: ProjectStatus) => projects.filter((p) => p.status === s);
     margin-top: 4px;
     font-size: 0.8125rem;
     color: var(--ink-3);
+  }
+
+  .latest {
+    max-width: 62ch;
+    margin-top: var(--s6);
   }
 
   @media (max-width: 1000px) {

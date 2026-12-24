@@ -1,0 +1,146 @@
+---
+import { render } from 'astro:content';
+import { allNotes, isoDate, longDate } from '../../data/notes';
+import Base from '../../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  return (await allNotes()).map((note) => ({ params: { slug: note.id }, props: { note } }));
+}
+
+const { note } = Astro.props;
+const { title, description, published, updated } = note.data;
+const { Content, headings } = await render(note);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Base
+  area="lab"
+  title={`${title} · ShipStack AI`}
+  ogTitle={title}
+  description={description}
+  image={[`og-${note.id}.png`, title]}
+  article={{ published, updated }}
+>
+  <article class="note wrap">
+    <header class="note__head">
+      <p class="note__meta mono">
+        <a href={`${base}/notes/`}>Notes</a>
+        <span aria-hidden="true">/</span>
+        <time datetime={isoDate(published)}>{longDate(published)}</time>
+        {updated && <span>Updated <time datetime={isoDate(updated)}>{longDate(updated)}</time></span>}
+      </p>
+      <h1>{title}</h1>
+    </header>
+    <div class="note__grid">
+      <div class="note__body">
+        <Content />
+      </div>
+      <nav class="note__toc" aria-label="On this page">
+        <p class="label label--ink">On this page</p>
+        <ul role="list">
+          {headings.filter((h) => h.depth === 2).map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}
+        </ul>
+      </nav>
+    </div>
+  </article>
+</Base>
+
+<style>
+  .note {
+    padding-block: var(--s6) var(--s12);
+  }
+  .note__head {
+    padding-bottom: var(--s4);
+    border-bottom: 2px solid var(--ink);
+  }
+  .note__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: var(--s3);
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+  h1 {
+    max-width: 21ch;
+    font-size: clamp(2.125rem, 5.6vw, 4.5rem);
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+  }
+  .note__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 760px) minmax(0, 280px);
+    justify-content: space-between;
+    gap: var(--s8);
+    margin-top: var(--s5);
+  }
+  .note__toc {
+    position: sticky;
+    top: var(--s12);
+    align-self: start;
+  }
+  .note__toc ul {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--ink);
+  }
+  .note__toc a {
+    display: block;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--line-strong);
+    font-size: 0.9375rem;
+    text-decoration: none;
+  }
+  .note__toc a:hover {
+    text-decoration: underline;
+  }
+  .note__body > :global(*) {
+    margin-block: 0 var(--s3);
+  }
+  .note__body > :global(p),
+  .note__body > :global(ul) {
+    max-width: 66ch;
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+  .note__body > :global(p:first-child) {
+    font-size: 1.375rem;
+    line-height: 1.45;
+  }
+  .note__body > :global(h2) {
+    margin-block: var(--s6) var(--s2);
+    font-size: clamp(1.625rem, 3.4vw, 2.125rem);
+    line-height: 1.1;
+  }
+  .note__body > :global(ul) {
+    padding: 0;
+    list-style: none;
+  }
+  .note__body :global(li) {
+    padding-block: 12px;
+    border-top: 1px solid var(--line-strong);
+  }
+  .note__body :global(:not(pre) > code) {
+    padding: 1px 5px;
+    background: var(--paper-3);
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 1080px) {
+    .note__grid {
+      grid-template-columns: minmax(0, 760px);
+    }
+    .note__toc {
+      display: none;
+    }
+  }
+  @media (max-width: 480px) {
+    .note {
+      padding-top: var(--s4);
+    }
+    .note__body > :global(p:first-child) {
+      font-size: 1.25rem;
+    }
+  }
+</style>

@@ -38,7 +38,7 @@ for (const [file, text] of html) {
   }
 }
 
-const kept = ['index.html', 'audit-log/index.html', 'webhooks/index.html', 'llms.txt', 'llms-full.txt', 'og.png', '404.html'];
+const kept = ['index.html', 'audit-log/index.html', 'webhooks/index.html', 'llms.txt', 'llms-full.txt', 'og.png', '404.html', 'kit/index.html', 'notes/index.html', 'notes/feed.xml'];
 for (const file of kept) if (!existsSync(dist + file)) problems.push(`${file} is public and must not disappear`);
 
 if (problems.length > 0) {

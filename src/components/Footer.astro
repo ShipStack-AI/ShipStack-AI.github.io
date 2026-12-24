@@ -12,8 +12,11 @@ const rev = (process.env.GITHUB_SHA ?? 'local').slice(0, 7);
 const reference = modules.find((m) => m.slug === 'rate-limit')!;
 const own: [string, string][] =
   area === 'lab'
-    ? projects.flatMap((p) => [[p.name, p.path], ...p.demos.map((d) => [`${d.name} demo`, d.path])] as [string, string][])
-    : [['The lab and its projects', '/']];
+    ? [
+        ...projects.flatMap((p) => [[p.name, p.path], ...p.demos.map((d) => [`${d.name} demo`, d.path])] as [string, string][]),
+        ['Notes', '/notes/'],
+      ]
+    : [['The lab and its projects', '/'], ['Notes', '/notes/']];
 const links: [string, string][] = [
   ['GitHub organization', GITHUB_ORG],
   ['MIT license', `${GITHUB_ORG}/website/blob/main/LICENSE`],

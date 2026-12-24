@@ -42,6 +42,10 @@ pnpm gen:images     # re-render the OG image and icons (after build; needs Playw
 
 In the drawing a project is a ship and its parts are the blocks of the hull: on the slipway while it is being built, in the water when it is live. After a change to the main project, run `pnpm build && pnpm gen:images` to update the social card.
 
+## Notes
+
+A note is one file in `src/content/notes/`; its name is its address, `/notes/<name>/`. The index, the RSS feed (`/notes/feed.xml`), `llms.txt` and the line on the home page follow. Run `pnpm build && pnpm gen:images` to draw its social card, `public/og-<name>.png`. SQL shown in a note is imported from `examples/`, where its test is.
+
 ## Content and honesty
 
 Everything the site says about modules comes from **`src/data/modules.ts`**: status (`built` / `in-progress`), the `published` flag for npm, spec rows and the deferred list (taken from each module's README), and the card excerpt range. All ten parts are at v0.1 and none is on npm yet, so no page links to npm and the hero says "Not on npm yet". No page links to a module's repository unless its entry has `sourcePublic: true`; none has it yet, because all module repositories are private. Hero counts, section titles, the comparison table and the footer are derived from the same data.

@@ -1,0 +1,78 @@
+---
+import { allNotes, isoDate, longDate } from '../../data/notes';
+import Base from '../../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const notes = await allNotes();
+---
+
+<Base area="lab" title="Notes · ShipStack AI" ogTitle="Notes" description="What ShipStack AI learned while building software, with the method and the limits of each result.">
+  <section class="notes wrap" aria-labelledby="notes-title">
+    <h1 id="notes-title">Notes</h1>
+    <p class="notes__lede">
+      What we learned while building, with how we found out and what we did not check. There is an
+      <a href={`${base}/notes/feed.xml`}>RSS feed</a>.
+    </p>
+    <ol role="list">
+      {notes.map((n) => (
+        <li>
+          <time class="mono" datetime={isoDate(n.data.published)}>{longDate(n.data.published)}</time>
+          <div>
+            <h2><a href={`${base}/notes/${n.id}/`}>{n.data.title}</a></h2>
+            <p>{n.data.description}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+</Base>
+
+<style>
+  .notes {
+    min-height: 60vh;
+    padding-block: var(--s6) var(--s12);
+  }
+  h1 {
+    font-size: clamp(3rem, 8vw, 6.25rem);
+    letter-spacing: -0.05em;
+  }
+  .notes__lede {
+    max-width: 52ch;
+    margin-block: var(--s3) var(--s6);
+    font-size: 1.125rem;
+    color: var(--ink-2);
+  }
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 2px solid var(--ink);
+  }
+  li {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 12px var(--s3);
+    padding-block: var(--s4);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  time {
+    font-size: 0.875rem;
+    line-height: 2rem;
+    color: var(--ink-2);
+  }
+  h2 {
+    max-width: 26ch;
+    font-size: clamp(1.625rem, 3.4vw, 2.5rem);
+    line-height: 1.05;
+  }
+  li p {
+    max-width: 60ch;
+    margin-top: 12px;
+    color: var(--ink-2);
+  }
+  @media (max-width: 760px) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

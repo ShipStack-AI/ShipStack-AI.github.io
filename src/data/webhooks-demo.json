@@ -549,10 +549,8 @@
     },
     {
       "step": "waiting",
-      "results": [
-        "success",
-        "skipped"
-      ]
+      "old": "skipped",
+      "new": "success"
     }
   ],
   "viaJobs": {
@@ -584,5 +582,57 @@
       "seen before",
       "webhooks/invalid_signature"
     ]
+  },
+  "again": {
+    "path": "examples/webhooks/deliver-again.ts",
+    "code": "import type { Jobs } from '@shipstack-ai/jobs';\nimport type { Webhooks } from '@shipstack-ai/webhooks';\n\ntype Parts = { jobs: Jobs; webhooks: Webhooks };\ntype Ids = { messageId: string; endpointId: string };\n\n// The ids are not checked against a tenant here. Do that before.\nexport async function deliverAgain({ jobs, webhooks }: Parts, ids: Ids) {\n  const [last] = await webhooks.listAttempts({ ...ids, limit: 1 });\n  if (last?.status === 'success' || last?.nextAttemptAt) return 'nothing to do';\n\n  // Keep the last attempt number: keys of earlier retries are used up.\n  const payload = { ...ids, attempt: last?.attempt ?? 1 };\n  const idempotencyKey = last\n    ? `again:${last.id}`\n    : `${ids.messageId}:${ids.endpointId}:1`;\n  await jobs.enqueue('webhooks.deliver', payload, { idempotencyKey });\n  return 'queued';\n}\n",
+    "before": [
+      {
+        "endpoint": "first",
+        "status": "success"
+      },
+      {
+        "endpoint": "second",
+        "status": "blocked"
+      }
+    ],
+    "calls": [
+      "queued",
+      "queued",
+      "nothing to do"
+    ],
+    "received": [
+      {
+        "endpoint": "first",
+        "id": "msg_again"
+      },
+      {
+        "endpoint": "second",
+        "id": "msg_again"
+      }
+    ],
+    "newIdReceived": [
+      {
+        "endpoint": "first",
+        "id": "msg_again"
+      },
+      {
+        "endpoint": "first",
+        "id": "msg_new"
+      }
+    ],
+    "queueDown": {
+      "send": "webhooks/provider_error",
+      "sendAgain": {
+        "duplicate": true,
+        "deliveries": 0
+      },
+      "received": [
+        {
+          "endpoint": "first",
+          "id": "msg_lost"
+        }
+      ]
+    }
   }
 }

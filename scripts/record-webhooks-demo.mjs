@@ -31,7 +31,7 @@ const CUSTOMER = '93.184.216.34'; // stands in for any public address
 const GATEWAY = '93.184.216.35'; // the sender's own public address
 const ADMIN = '10.0.0.5';
 const METADATA = '169.254.169.254';
-const NAMES = ['hooks.customer.example', 'inside.customer.example', 'flip.customer.example', 'gateway.yourapp.example', 'localhost'];
+const NAMES = ['hooks.customer.example', 'inside.customer.example', 'flip.customer.example', 'moved.customer.example', 'gateway.yourapp.example', 'localhost'];
 
 if (!process.env.WEBHOOKS_LAB) {
   for (const dir of [webhooksDir, jobsDir]) if (git(dir, 'status', '--porcelain')) throw new Error(`${dir} has local changes`);
@@ -78,12 +78,14 @@ async function record(lab) {
   /* ---- the lab network ---- */
 
   // DNS. `flip` gives a public address to the first question and a private one from then on.
+  // `moved` does it the other way round.
   let questions = [];
   const answers = {
     'hooks.customer.example': () => CUSTOMER,
     'inside.customer.example': () => ADMIN,
     'gateway.yourapp.example': () => GATEWAY,
     'flip.customer.example': (n) => (n === 1 ? CUSTOMER : ADMIN),
+    'moved.customer.example': (n) => (n === 1 ? ADMIN : CUSTOMER),
   };
   const dns = createSocket('udp4');
   dns.on('message', (q, from) => {
@@ -305,7 +307,7 @@ async function record(lab) {
     accepts = [SECRET];
     await receive('before', 'msg_1');
     accepts = [NEW_SECRET, SECRET];
-    await s.webhooks.createEndpoint({ url: target, secret: NEW_SECRET });
+    const fresh = await s.webhooks.createEndpoint({ url: target, secret: NEW_SECRET });
     await receive('overlap', 'msg_2');
     // A delivery that still waits for its retry when the old endpoint is switched off.
     customer = () => ({ status: 503 });
@@ -315,10 +317,19 @@ async function record(lab) {
     await s.webhooks.updateEndpoint(old.id, { disabled: true });
     customer = () => ({ status: 200, body: 'ok' });
     const waiting = [];
-    for (let r = await s.step(); r; r = await s.step()) waiting.push(r.status);
+    while (s.queued.length) {
+      // Endpoints made in the same millisecond have no fixed order, so say which one it was.
+      const { endpointId } = s.queued[0].payload;
+      waiting.push({ endpointId, status: (await s.step()).status });
+    }
+    const statusOf = (id) => {
+      const found = waiting.filter((w) => w.endpointId === id);
+      if (found.length !== 1) throw new Error('expected one waiting retry per endpoint');
+      return found[0].status;
+    };
     accepts = [NEW_SECRET];
     await receive('after', 'msg_3');
-    rotation.push({ step: 'waiting', results: waiting });
+    rotation.push({ step: 'waiting', old: statusOf(old.id), new: statusOf(fresh.id) });
   }
 
   /* ---- retries through jobs and Postgres: the file on the page, on the real clock ---- */
@@ -372,6 +383,59 @@ async function record(lab) {
   }
   if (results.join() !== 'accepted,seen before,webhooks/invalid_signature') throw new Error(`receive.ts: ${results}`);
   const receiving = { path: receiver, code: readFileSync(new URL(receiver, root), 'utf8'), results };
+
+  // One delivery again: blocked at one of two endpoints, and after a queue that was down.
+  const repeat = 'examples/webhooks/deliver-again.ts';
+  copyFileSync(new URL(repeat, root), join(app, 'deliver-again.ts'));
+  const { deliverAgain } = await import(pathToFileURL(join(app, 'deliver-again.ts')).href);
+  const { postgresStore } = await load(webhooksDir, 'stores/postgres.js');
+  customer = () => ({ status: 200, body: 'ok' });
+  reset();
+  const other = await webhooks.createEndpoint({ url: 'https://moved.customer.example/hooks' });
+  const names = { [endpoint.id]: 'first', [other.id]: 'second' };
+  const until = async (messageId, endpointId, status) => {
+    for (let i = 0; i < 120; i++) {
+      const [last] = await webhooks.listAttempts({ messageId, endpointId, limit: 1 });
+      if (last?.status === status) return last;
+      await wait(250);
+    }
+    throw new Error(`${messageId} never got ${status} at ${names[endpointId]}`);
+  };
+  const arrived = () =>
+    requests
+      .map((r) => ({ endpoint: r.host.startsWith('moved') ? 'second' : 'first', id: r.headers['webhook-id'] }))
+      .sort((a, b) => (a.endpoint + a.id < b.endpoint + b.id ? -1 : 1));
+  const again = { path: repeat, code: readFileSync(new URL(repeat, root), 'utf8') };
+  await webhooks.send({ id: 'msg_again', ...MESSAGE });
+  again.before = [
+    { endpoint: 'first', status: (await until('msg_again', endpoint.id, 'success')).status },
+    { endpoint: 'second', status: (await until('msg_again', other.id, 'blocked')).status },
+  ];
+  // Asked twice for the blocked one, once for the one that arrived.
+  again.calls = [
+    await deliverAgain({ jobs, webhooks }, { messageId: 'msg_again', endpointId: other.id }),
+    await deliverAgain({ jobs, webhooks }, { messageId: 'msg_again', endpointId: other.id }),
+    await deliverAgain({ jobs, webhooks }, { messageId: 'msg_again', endpointId: endpoint.id }),
+  ];
+  await until('msg_again', other.id, 'success');
+  await wait(3000);
+  again.received = arrived();
+  if (again.received.length !== 2) throw new Error(`deliver-again.ts: ${JSON.stringify(again)}`);
+
+  // The same event sent as a new message instead: the first endpoint gets it a second time.
+  await webhooks.send({ id: 'msg_new', ...MESSAGE });
+  await until('msg_new', endpoint.id, 'success');
+  await until('msg_new', other.id, 'success');
+  again.newIdReceived = arrived().filter((r) => r.endpoint === 'first');
+
+  // send() while the queue is down stores the message. Sending the id again does nothing.
+  const unqueued = createWebhooks({ store: postgresStore({ client: pool }), queue: { enqueue: () => Promise.reject(new Error('queue down')) } });
+  const lost = await unqueued.send({ id: 'msg_lost', ...MESSAGE }).then(() => 'sent', (e) => e.code);
+  const resent = await webhooks.send({ id: 'msg_lost', ...MESSAGE });
+  await deliverAgain({ jobs, webhooks }, { messageId: 'msg_lost', endpointId: endpoint.id });
+  await until('msg_lost', endpoint.id, 'success');
+  again.queueDown = { send: lost, sendAgain: { duplicate: resent.duplicate, deliveries: resent.deliveries.length }, received: arrived().filter((r) => r.id === 'msg_lost') };
+
   const waited = list[1].startedAt - list[0].startedAt;
   await jobs.stop();
   await pool.end();
@@ -389,6 +453,7 @@ async function record(lab) {
     rotation,
     viaJobs,
     receiving,
+    again,
   };
   writeFileSync(new URL('src/data/webhooks-demo.json', root), `${JSON.stringify(out, null, 2)}\n`);
   console.log(`recorded ${runs.length} runs at webhooks@${out.ref.slice(0, 7)}, jobs@${out.jobsRef.slice(0, 7)}; the queued retry came after ${waited} ms`);

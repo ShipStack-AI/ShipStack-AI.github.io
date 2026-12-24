@@ -81,6 +81,10 @@ const breakable = (name: string) => name.replace('.', '.\u200b');
       <span class="key__a">through the module</span>
       <span class="key__b">the same address with plain fetch()</span>
     </p>
+    <p class="fair">
+      Our internal test servers, the metadata one included, have certificates that <code>fetch()</code> trusts. Many real
+      ones do not, and a plain <code>fetch()</code> to an https address would then fail.
+    </p>
 
     {
       !still && (
@@ -603,6 +607,15 @@ const breakable = (name: string) => name.replace('.', '.\u200b');
   .key .key__b::before {
     height: 2px;
     background: repeating-linear-gradient(90deg, var(--ink-2) 0 6px, transparent 0 10px);
+  }
+
+  .fair {
+    max-width: 76ch;
+    margin-top: 6px;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--ink-2);
   }
 
   /* ---- playback and log ---- */

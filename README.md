@@ -72,7 +72,7 @@ Clock and ids are fixed, so the same commit always gives the same file. Facts ab
 
 ### The webhooks demo
 
-`/webhooks/` works the same way: `src/data/webhooks-demo.json` holds what the webhooks and jobs modules did in a closed test network, with their default options, and `examples/webhooks/` holds the two files shown on the page, which run in the same recording. Recording needs Linux, root, openssl and python3, because the script makes its own network namespace with a DNS server and HTTPS servers, and a Postgres that is reachable through a unix socket:
+`/webhooks/` works the same way: `src/data/webhooks-demo.json` holds what the webhooks and jobs modules did in a closed test network, with their default options, and `examples/webhooks/` holds the three files shown on the page, which run in the same recording. Recording needs Linux, root, openssl and python3, because the script makes its own network namespace with a DNS server and HTTPS servers, and a Postgres that is reachable through a unix socket:
 
 ```sh
 DATABASE_URL=postgres://postgres@%2Fvar%2Frun%2Fpostgresql/webhooks_demo \

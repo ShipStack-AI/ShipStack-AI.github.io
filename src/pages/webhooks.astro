@@ -24,7 +24,7 @@ const about: Record<string, string> = {
   'https://user:pw@hooks.customer.example/': 'A user name and password in the URL',
 };
 
-const { signing, receiving } = demo;
+const { signing, receiving, again } = demo;
 const rawRequest = [
   'POST /hooks HTTP/1.1',
   'host: hooks.customer.example',
@@ -54,7 +54,7 @@ const rotation = [
 const received = (step: string) => demo.rotation.find((r) => r.step === step)!;
 const proof: Record<string, string> = {
   overlap: received('overlap').received!.map((r) => `${r.id} ${r.ok ? 'accepted by verify()' : 'refused'}`).join('\n'),
-  waiting: `new endpoint: ${received('waiting').results![0]}\nold endpoint: ${received('waiting').results![1]}`,
+  waiting: `new endpoint: ${received('waiting').new}\nold endpoint: ${received('waiting').old}`,
   after: received('after').received!.map((r) => `${r.id} ${r.ok ? 'accepted by verify()' : 'refused'}`).join('\n'),
 };
 
@@ -71,7 +71,7 @@ const rows: { k: string; v: string[] }[] = [
   },
   {
     k: 'Pages for your customers',
-    v: ['None', 'Consumer portal, also embeddable', 'Tenant user portal'],
+    v: ['None', 'Consumer portal, embeddable. Hosted service only: the open-source version does not have it', 'Tenant user portal'],
   },
   {
     k: 'Private addresses',
@@ -87,7 +87,7 @@ const rows: { k: string; v: string[] }[] = [
   },
   {
     k: 'Where events can go',
-    v: ['HTTPS endpoints', 'Not compared', 'HTTPS endpoints, and queues such as SQS, Kafka and Pub/Sub'],
+    v: ['HTTPS endpoints', 'HTTP endpoints. Hosted, on higher plans: object storage from Professional, message brokers and databases on Enterprise', 'HTTP endpoints, and queues such as SQS, Kafka and Pub/Sub'],
   },
   {
     k: 'Price and license',
@@ -102,12 +102,12 @@ const rows: { k: string; v: string[] }[] = [
 const limits = [
   ['It checks the address, not what is behind it.', 'A public server can pass a request on to anywhere, including back into your network. Your own public addresses and every port on a public host are allowed. Add egress rules to your network.'],
   ['Your own transport is your own risk.', 'If you pass a custom transport, it has to connect to the checked address itself. The guard cannot do that for it.'],
-  ['A blocked delivery is lost.', 'It is logged and never retried, even if the private DNS answer was a short mistake. Send the event again under a new id.'],
-  ['The attempt log needs care.', 'It keeps the first 1 KB of each response and says when a name resolved to a private address. Decide what of that a customer may see. Nothing deletes old attempts.'],
+  ['A blocked delivery is not retried.', 'Not even if the private DNS answer was a short mistake. Queue that one delivery again, as shown under Retries. A new send() would reach the other endpoints a second time.'],
+  ['The attempt log needs care.', 'It keeps the first 1 KB of each response and says when a name resolved to a private address. Decide what of that a customer may see. Old attempts stay until you delete them or their endpoint.'],
   ['Secrets are stored as plain text.', 'Signing needs them. Protect the table, or encrypt the column yourself.'],
   ['Calls by id do not check the tenant.', 'getEndpoint, updateEndpoint, deleteEndpoint and listAttempts take any id. Load the endpoint and compare its tenant first.'],
   ['Without a queue, send() waits for the retries.', `That can take ${total} and ends with the process. Use a queue in production.`],
-  ['A failed enqueue is not repaired by sending again.', 'The message is already stored, so the same id counts as a duplicate and is not queued. Use a new id.'],
+  ['A failed enqueue is not repaired by sending again.', 'The message is already stored, so the same id counts as a duplicate and nothing is queued. Keep the id and queue each missing delivery, as shown under Retries.'],
   ['Order is not guaranteed.', 'Messages can arrive out of order or twice. Receivers have to skip ids they know.'],
   ['There is no interface.', 'No portal, no replay button, no automatic switch-off for dead endpoints and no rate limit per endpoint.'],
 ];
@@ -255,6 +255,33 @@ const limits = [
             signature.
           </p>
         </div>
+        <CodeBlock code={again.code.trimEnd()} label="deliver-again.ts" wrap note={`Run as shown against webhooks@${ref} and jobs@${jobsRef} on Postgres 16.`} />
+        <div class="queue__text">
+          <h3>Repeat one delivery, not the event</h3>
+          <p>
+            A blocked delivery is not tried again by itself, and neither is one that used up its attempts. Queue it again
+            for that endpoint only. The message keeps its id, so a receiver can recognise a copy.
+          </p>
+          <dl class="checks">
+            <div data-ok>
+              <dt>Second endpoint was blocked, first was not. Then deliverAgain()</dt>
+              <dd>
+                <strong>Each endpoint got it once</strong>
+                <span>{again.received.map((r) => r.id).join(', ')}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>The same event sent again under a new id</dt>
+              <dd>
+                <strong>First endpoint got it twice</strong>
+                <span>{again.newIdReceived.map((r) => r.id).join(', ')}</span>
+              </dd>
+            </div>
+          </dl>
+          <p class="aside">
+            Do not send the event again under a new id: endpoints that already have it cannot tell that it is the same one.
+          </p>
+        </div>
       </div>
     </div>
   </section>
@@ -289,8 +316,8 @@ const limits = [
   <section class="section" aria-labelledby="cmp-title">
     <div class="wrap">
       <SectionHead no="05" kicker="Alternatives" title="When something else fits better." id="cmp-title">
-        If your customers should manage their own endpoints and replay events, take Svix or Outpost: both come with a
-        portal and this module has none. The same goes if you want someone else to run it, or need to deliver to queues.
+        If your customers should manage their own endpoints and replay events, take hosted Svix or Outpost: both come
+        with a portal and this module has none. The same goes if you want someone else to run it, or need to deliver to queues.
       </SectionHead>
       <div class="cmp">
         <table>
@@ -315,7 +342,8 @@ const limits = [
       </div>
       <p class="sources">
         Checked on {checked} on their own pages: Svix <a href="https://www.svix.com/pricing/" rel="noopener">pricing</a>,
-        <a href="https://docs.svix.com/retries" rel="noopener">retries</a> and
+        <a href="https://docs.svix.com/retries" rel="noopener">retries</a>,
+        <a href="https://docs.svix.com/app-portal/oss" rel="noopener">portal</a> and
         <a href="https://github.com/svix/svix-webhooks" rel="noopener">server README</a>; Outpost
         <a href="https://hookdeck.com/outpost/pricing" rel="noopener">pricing</a>,
         <a href="https://hookdeck.com/docs/outpost/overview" rel="noopener">docs</a> and
@@ -491,6 +519,7 @@ const limits = [
   .checks dd {
     margin: 0;
     display: grid;
+    align-content: start;
   }
   .checks dd span {
     font-family: var(--font-mono);
@@ -703,6 +732,15 @@ const limits = [
     }
     .rot pre {
       grid-column: 2;
+    }
+  }
+  @media (max-width: 420px) {
+    .tries li {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .tries strong {
+      grid-row: 2;
+      grid-column: 1 / -1;
     }
   }
 </style>

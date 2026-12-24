@@ -212,7 +212,7 @@ export const modules: Module[] = [
       ['Plans', 'defined in code'],
       ['Webhooks', 'verified, idempotent by event id'],
       ['Ordering', 'out-of-order safe'],
-      ['Peer (optional)', 'stripe ^22 || ^23'],
+      ['Peer (optional)', 'stripe ^23'],
     ],
     deferred: ['metered billing', 'Paddle / Lemon Squeezy / Polar', 'tax', 'coupons', 'invoices UI'],
     snapshot: billing,

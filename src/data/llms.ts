@@ -28,7 +28,7 @@ function install(): string {
     unpublished.length === entries.length
       ? 'None of the packages is on npm yet'
       : `Not on npm yet: ${unpublished.map((m) => m.pkg).join(', ')}`;
-  return `${which}, so \`npm install\` or \`pnpm add\` of the name fails with 404. Do not substitute a similarly named package. Until the first release, build a tarball from a clone (some repositories need access; ask the user if a clone is refused):
+  return `${which}, so \`npm install\` or \`pnpm add\` of the name fails with 404. Do not substitute a similarly named package. Until the first release, build a tarball from a clone (the module repositories are private for now; ask the user if a clone is refused):
 
 \`\`\`sh
 git clone https://github.com/<repository> && cd <repository folder>

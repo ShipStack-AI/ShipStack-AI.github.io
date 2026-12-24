@@ -1,15 +1,15 @@
 ---
-title: '{affected} of {repos} Supabase projects let users edit their own plan, role or billing'
+title: 'At least {affected} of {repos} Supabase projects let users edit their own plan, role or billing'
 description: A row level security policy decides which rows a user can update, not which columns. How to check your own Supabase project, and two tested ways to fix it.
 published: 2026-12-24
 # Every number of the study. The title, the text, the feed and llms.txt read them from here.
 # After a change, run `pnpm build && pnpm gen:images` to redraw the social card.
 counts:
   repos: 64
-  affected: 13
-  trusted: 6 # of all repositories: the app also relies on the field
-  nextAndStripe: 49
-  missedByScanner: 1 # of the affected ones, found by hand
+  affected: 17 # in both counts
+  trusted: 12 # of all repositories, in both counts: the app also relies on the field
+  cloned: 72
+  removedFirst: 39
   agentRepos: 12
   agentWith: 6
   agentFound: 6
@@ -28,7 +28,7 @@ import functions from '../../../examples/self-upgrade/functions.sql?raw';
 
 export const c = frontmatter.counts;
 
-We checked the code of {c.repos} public repositories that use Supabase. In {c.affected} of them, a signed-in user can edit their own plan, role or billing fields. In {c.trusted} of the {c.repos}, the app then trusts that field to decide what the user may do.
+We checked the code of {c.repos} public repositories that use Supabase. In at least {c.affected} of them, a signed-in user can edit their own plan, role, credit or billing field. In at least {c.trusted} of the {c.repos}, the app relies on that field, for example for access, limits or payment status.
 
 If your app keeps such a field in a table that users can update, check it before you ship.
 
@@ -97,9 +97,10 @@ So you need no new tool for this. We had started on one and dropped it. Ask the 
 
 ## How we counted, and the limits
 
-- **The sample.** We found the repositories through GitHub search and first removed starter kits, tutorial copies, security tools and demos that are broken on purpose. All {c.repos} use Supabase and include their database files. {c.nextAndStripe} of them also use Next.js and Stripe.
-- **Code only.** We tried nothing on a live app. The live database can differ from the files.
-- **An AI agent did the reading.** It used a small scanner and then read each finding in context. No human security specialist checked the results.
-- **Errors.** The scanner raised many false alarms about other mistakes. For this one, every finding held up when read. But it missed {c.missedByScanner} of the {c.affected} repositories, found later by hand, so there may be more.
+- **The sample.** On 24 December 2026 we cloned {c.cloned} public repositories from GitHub searches for Supabase and Stripe apps, after removing {c.removedFirst} by size or name, and checked the {c.repos} with Supabase and database files.
+- **Two counts.** A scanner found some cases, and reading by hand found the rest. A second count, made without seeing the first, found more. We report only what both agree on. AI agents made both counts, and no human specialist checked them.
+- **Files only.** We tried nothing on a live app. A live database can differ, for example when someone turned row level security on by hand.
+- **Older grants.** Both counts assume Supabase's older default grants. A project created after 30 May 2026 may not have them.
+- **Billing fields.** In one project, the only such field is a Stripe customer id.
 - **Not typical.** Public repositories are not a fair sample of all Supabase apps. Do not read {c.affected} of {c.repos} as a rate for private ones.
-- **A small agent test.** It was {c.agentRepos} repositories with one run each, with code comments removed, and our own reading was the answer key.
+- **A small agent test.** It was {c.agentRepos} repositories with one run each, with code comments removed. Our two counts were the answer key, and they agree on all {c.agentRepos}.

@@ -55,7 +55,7 @@ export async function createModules(config: Config, pool: pg.Pool, overrides: Ov
     ...(overrides.jobCleanupSeconds && { superviseIntervalSeconds: overrides.jobCleanupSeconds }),
   });
   const jobs = createJobs({
-    // Job payloads contain email tokens in clear text, so keep finished jobs only as long as a
+    // Job payloads contain the emailed links in clear text, so keep finished jobs only as long as a
     // token lives (the default is 7 days).
     adapter: jobsAdapter({
       boss,
@@ -88,8 +88,9 @@ export async function createModules(config: Config, pool: pg.Pool, overrides: Ov
       // The other types only occur with auth's oauth and mfa options, which this example leaves off.
       throw new Error(`no template for auth email ${mail.type}`);
     }
+    if (!mail.url) throw new Error(`no link for auth email ${mail.type}`);
     const template = mail.type === 'verify_email' ? 'verifyEmail' : 'resetPassword';
-    await notifications.notify({ to: mail.to, template, data: { token: mail.token } });
+    await notifications.notify({ to: mail.to, template, data: { url: mail.url } });
   }
 
   // Rate limits are per process. Use @shipstack-ai/rate-limit/redis with several instances.
@@ -104,6 +105,9 @@ export async function createModules(config: Config, pool: pg.Pool, overrides: Ov
     store: users,
     hasher: argon2Hasher(),
     sendEmail,
+    // The two pages in pages.ts, where the person who opens the link chooses the password.
+    verifyEmailUrl: `${config.appUrl}/verify-email?token={token}`,
+    resetPasswordUrl: `${config.appUrl}/reset-password?token={token}`,
     rateLimiter: limiter(10),
     clientIp: (req) => clientIps.get(req),
     secureCookies: config.appUrl.startsWith('https:'),

@@ -1,5 +1,5 @@
 // End to end: the real HTTP server, real Postgres and the real job queue. Only email is captured
-// in memory, so the test can read the tokens. Run with `pnpm test` (set DATABASE_URL to override).
+// in memory, so the test can read the links. Run with `pnpm test` (set DATABASE_URL to override).
 import { memoryEmailAdapter } from '@shipstack-ai/notifications/memory';
 import { verify } from '@shipstack-ai/webhooks';
 import assert from 'node:assert/strict';
@@ -47,6 +47,7 @@ before(async () => {
     PORT: String(port),
     APP_URL: base,
     ALLOW_INSECURE_WEBHOOKS: 'true',
+    TRUSTED_PROXY_HOPS: '1', // so that a test can use an address, and a rate limit, of its own
   });
   // Finished jobs are kept 2 seconds here, to check that they are really deleted.
   server = await startServer(config, { email, jobRetentionSeconds: 2, jobCleanupSeconds: 1 });
@@ -61,12 +62,13 @@ after(async () => {
 
 async function call(
   path: string,
-  options: { body?: unknown; cookie?: string; origin?: string; signature?: string } = {},
+  options: { body?: unknown; cookie?: string; origin?: string; signature?: string; ip?: string } = {},
 ) {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.cookie) headers.cookie = options.cookie;
   if (options.origin) headers.origin = options.origin;
+  if (options.ip) headers['x-forwarded-for'] = options.ip;
   if (options.signature) headers['x-fake-signature'] = options.signature;
   const res = await fetch(`${base}${path}`, {
     method: options.body === undefined ? 'GET' : 'POST',
@@ -90,16 +92,62 @@ async function eventually<T>(read: () => T | undefined): Promise<T> {
 const startedAt = new Date();
 const password = 'correct horse battery staple';
 
+/** Waits for the email with a link to `page`, opens the link and returns its token. */
+async function openLink(address: string, page: string): Promise<string> {
+  const link = await eventually(() =>
+    email.sent
+      .filter((m) => m.to.email === address)
+      .flatMap((m) => m.text.match(/^http\S+$/m) ?? [])
+      .map((url) => new URL(url))
+      .find((url) => url.pathname === page),
+  );
+  assert.equal(link.origin, base);
+  const res = await fetch(link);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(await res.text(), /<input id="password" type="password"/);
+  return link.searchParams.get('token')!;
+}
+
+/** Sign up with an address, open the emailed link, choose a password there, sign in. */
 async function register(address: string): Promise<string> {
-  assert.equal((await call('/auth/sign-up', { body: { email: address, password } })).status, 202);
-  const mail = await eventually(() => email.sent.find((m) => m.to.email === address));
-  const token = mail.text.split(': ')[1];
-  assert.equal((await call('/auth/sign-in', { body: { email: address, password } })).status, 403);
-  assert.equal((await call('/auth/verify-email', { body: { token } })).status, 200);
+  assert.equal((await call('/auth/sign-up', { body: { email: address } })).status, 202);
+  const token = await openLink(address, '/verify-email');
+  assert.equal((await call('/auth/verify-email', { body: { token, password } })).status, 200);
   const signIn = await call('/auth/sign-in', { body: { email: address, password } });
   assert.equal(signIn.status, 200);
   return signIn.headers.get('set-cookie')!.split(';')[0]!;
 }
+
+test('the password is chosen through the emailed link only', async () => {
+  const address = `link-${randomUUID().slice(0, 8)}@example.com`;
+  const post = (path: string, body: object) => call(path, { body, ip: '203.0.113.7' });
+  const signIn = (value: string) => post('/auth/sign-in', { email: address, password: value });
+
+  const early = await post('/auth/sign-up', { email: address, password });
+  assert.equal(early.status, 400);
+  assert.equal(early.data.error.code, 'auth/invalid_argument');
+
+  assert.equal((await post('/auth/sign-up', { email: address })).status, 202);
+  const token = await openLink(address, '/verify-email');
+  assert.equal(email.sent.filter((m) => m.to.email === address).length, 1); // none for the refusal
+  assert.equal((await signIn(password)).status, 401);
+  assert.equal((await post('/auth/verify-email', { token })).status, 400);
+  // Neither opening the page nor the refused request used the link up.
+  assert.equal((await post('/auth/verify-email', { token, password })).status, 200);
+  const again = await post('/auth/verify-email', { token, password });
+  assert.equal(again.data.error.code, 'auth/invalid_token');
+  const cookie = (await signIn(password)).headers.get('set-cookie')!.split(';')[0]!;
+  assert.equal((await call('/auth/session', { cookie })).data.user.email, address);
+
+  // A reset works the same way, and ends the sessions.
+  await post('/auth/password-reset/request', { email: address });
+  const reset = { token: await openLink(address, '/reset-password'), password: `new ${password}` };
+  assert.equal((await post('/auth/password-reset/confirm', reset)).status, 200);
+  assert.equal((await call('/auth/session', { cookie })).data.user, null);
+  assert.equal((await signIn(password)).status, 401);
+  assert.equal((await signIn(reset.password)).status, 200);
+});
 
 test('sign-up to plan upgrade', async () => {
   const run = randomUUID().slice(0, 8);

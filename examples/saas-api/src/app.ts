@@ -12,6 +12,7 @@ import { clientIp } from './client-ip.js';
 import type { Config } from './config.js';
 import { withLock } from './db.js';
 import { FREE_PROJECT_LIMIT, type Modules } from './modules.js';
+import { choosePassword, PASSWORD_PAGES } from './pages.js';
 
 type Env = { Variables: { userId: string; email: string } };
 
@@ -76,7 +77,10 @@ export function createApp(config: Config, pool: pg.Pool, m: Modules) {
     return c.json({ error: { message: 'Internal error' } }, 500);
   });
 
-  // ---- auth: sign-up, verify, sign-in, session, sign-out, password reset --------------------
+  // ---- the pages behind the emailed links ----------------------------------------------------
+  for (const page of PASSWORD_PAGES) app.get(page, () => choosePassword(page));
+
+  // ---- auth: sign-up, choosing a password, sign-in, session, sign-out, password reset --------
   app.all('/auth/*', async (c) => {
     const ip = clientIp(
       getConnInfo(c).remote.address,

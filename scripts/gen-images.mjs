@@ -59,7 +59,8 @@ svg { position: absolute; left: 0; bottom: 0; width: 100%; fill: none; stroke: #
 // One card per note: its title, and a table in which one row is open.
 const notesDir = join(root, 'src/content/notes');
 const noteCards = readdirSync(notesDir).map((file) => {
-  const title = readFileSync(join(notesDir, file), 'utf8').match(/^title: (.+)$/m)[1];
+  const page = join(root, 'dist/notes', file.replace(/\.mdx$/, ''), 'index.html');
+  const title = readFileSync(page, 'utf8').match(/<h1[^>]*>([^<]+)<\/h1>/)[1];
   const rows = [1, 2, 3].map((y) => `<div class="r${y === 2 ? ' on' : ''}"><i></i><i></i><i></i><i></i></div>`).join('');
   return [`og-${file.replace(/\.mdx$/, '')}.png`, `<!doctype html><style>${css}
 .f { position: absolute; inset: 40px; border: 1.5px solid #141414; background: rgb(244 241 234 / .6); padding: 34px 44px; }

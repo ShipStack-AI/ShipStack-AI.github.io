@@ -31,6 +31,7 @@ select test.expect('after a later grant all, user edits own plan', test.plan_aft
 rollback;
 begin;
 create view public.account as select * from public.profiles;
+grant select, update on public.account to authenticated;
 select test.expect('through a view, user updates everyone', test.as_user($$update public.account set plan = 'pro'$$), '2 row(s)') \g /dev/null
 rollback;
 begin;

@@ -1,7 +1,20 @@
 ---
-title: 13 of 64 Supabase projects let users edit their own plan, role or billing
+title: '{affected} of {repos} Supabase projects let users edit their own plan, role or billing'
 description: A row level security policy decides which rows a user can update, not which columns. How to check your own Supabase project, and two tested ways to fix it.
 published: 2026-12-24
+# Every number of the study. The title, the text, the feed and llms.txt read them from here.
+# After a change, run `pnpm build && pnpm gen:images` to redraw the social card.
+counts:
+  repos: 64
+  affected: 13
+  trusted: 6 # of all repositories: the app also relies on the field
+  nextAndStripe: 49
+  missedByScanner: 1 # of the affected ones, found by hand
+  agentRepos: 12
+  agentWith: 6
+  agentFound: 6
+  agentWithout: 6
+  agentFalse: 0
 ---
 
 import CodeBlock from '../../components/CodeBlock.astro';
@@ -13,7 +26,9 @@ import fixTable from '../../../examples/self-upgrade/fix-table.sql?raw';
 import flaw from '../../../examples/self-upgrade/flaw.sql?raw';
 import functions from '../../../examples/self-upgrade/functions.sql?raw';
 
-We checked the code of 64 public repositories that use Supabase. In 13 of them, a signed-in user can edit their own plan, role or billing fields. In 6 of the 64, the app then trusts that field to decide what the user may do.
+export const c = frontmatter.counts;
+
+We checked the code of {c.repos} public repositories that use Supabase. In {c.affected} of them, a signed-in user can edit their own plan, role or billing fields. In {c.trusted} of the {c.repos}, the app then trusts that field to decide what the user may do.
 
 If your app keeps such a field in a table that users can update, check it before you ship.
 
@@ -29,7 +44,7 @@ The policy says that users may update their own row, and Postgres enforces that.
 
 <RowsAndColumns />
 
-Which columns a user may write is decided by grants. In many Supabase projects, signed-in users have a grant for the whole table. [Supabase's documentation explains this](https://supabase.com/docs/guides/database/postgres/column-level-security), but you can follow a guide to row policies and never meet it.
+Which columns a user may write is decided by grants. New tables in `public` used to give signed-in users a grant for the whole table. [Supabase changed that in 2026](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically), but older tables keep their grants, and an `update` grant you add for the whole table opens the same hole. [Supabase's documentation explains column grants](https://supabase.com/docs/guides/database/postgres/column-level-security), but you can follow a guide to row policies and never meet them.
 
 ## Check your project
 
@@ -45,7 +60,9 @@ The sturdier fix, and the one Supabase recommends for roles, is a separate table
 
 <CodeBlock code={fixTable.trim()} lang="sql" label="Fix 1: a separate table" />
 
-Your server, for example the Stripe webhook, still writes to it with the secret key.
+The grant to `service_role` lets your server, for example the Stripe webhook, write with the secret key. New tables no longer get it automatically.
+
+New users have no row here. Treat a missing row as the free plan, and let the webhook upsert the row when somebody pays.
 
 ## Or limit the columns
 
@@ -60,8 +77,8 @@ This fix has a cost. Each new column is closed until you grant it. An upsert tha
 ## How the fixes fail
 
 - **A later `grant all on all tables`.** It undoes the column grants. The separate table held, because it has no policy that allows writing. With row level security off as well, it was open.
-- **A view.** A normal view over the table runs with its owner's rights. In our test, one user changed everyone's plan through it. Create views with `security_invoker = true`. The query above also lists views.
-- **A `security definer` function.** It also runs with its owner's rights. If users can call one that sets the plan, neither fix helps.
+- **A view.** A normal view over the table runs with its owner's rights. Once users had a grant on it, one user in our test changed everyone's plan through it. Create views with `security_invoker = true`. The query above also lists views.
+- **A `security definer` function.** It also runs with its owner's rights. If users can call one that sets the plan, neither fix helps. New functions are still open to everyone by default.
 - **The sign-up trigger.** If it copies a plan or role from user metadata, the user chooses the value at sign-up.
 
 This lists the functions to read:
@@ -70,19 +87,19 @@ This lists the functions to read:
 
 Run both queries again after each migration that touches these tables.
 
-We ran the mistake, the queries, both fixes and these failures on Postgres 16, with roles and an `auth.uid()` that imitate Supabase. We did not run them on a hosted Supabase project. [The test files are public](https://github.com/ShipStack-AI/ShipStack-AI.github.io/tree/main/examples/self-upgrade).
+We ran the mistake, the queries, both fixes and these failures on Postgres 16, with roles and an `auth.uid()` that imitate Supabase, under both the old and the new default grants. We did not run them on a hosted Supabase project. [The test files are public](https://github.com/ShipStack-AI/ShipStack-AI.github.io/tree/main/examples/self-upgrade).
 
 ## Or ask your coding agent
 
-We gave 12 of these repositories to an ordinary AI coding agent and asked for a security review before launch, without saying what to look for. Six had this mistake and six did not. It reported the mistake in all six that had it, and in none of the others.
+We gave {c.agentRepos} of these repositories to an ordinary AI coding agent and asked for a security review before launch, without saying what to look for. It reported this mistake in {c.agentFound} of the {c.agentWith} that had it, and in {c.agentFalse} of the {c.agentWithout} that did not.
 
 So you need no new tool for this. We had started on one and dropped it. Ask the agent you already use for a security review, then confirm what it says with the query.
 
 ## How we counted, and the limits
 
-- **The sample.** We found the repositories through GitHub search and first removed starter kits, tutorial copies, security tools and demos that are broken on purpose. All 64 use Supabase and include their database files. 49 of them also use Next.js and Stripe.
+- **The sample.** We found the repositories through GitHub search and first removed starter kits, tutorial copies, security tools and demos that are broken on purpose. All {c.repos} use Supabase and include their database files. {c.nextAndStripe} of them also use Next.js and Stripe.
 - **Code only.** We tried nothing on a live app. The live database can differ from the files.
 - **An AI agent did the reading.** It used a small scanner and then read each finding in context. No human security specialist checked the results.
-- **Errors.** The scanner raised many false alarms about other mistakes. For this one, every finding held up when read. But it missed one of the 13 repositories, which turned up later by hand, so there may be more.
-- **Not typical.** Public repositories are not a fair sample of all Supabase apps. Do not read 13 of 64 as a rate for private ones.
-- **A small agent test.** It was 12 repositories with one run each, with code comments removed, and our own reading was the answer key.
+- **Errors.** The scanner raised many false alarms about other mistakes. For this one, every finding held up when read. But it missed {c.missedByScanner} of the {c.affected} repositories, found later by hand, so there may be more.
+- **Not typical.** Public repositories are not a fair sample of all Supabase apps. Do not read {c.affected} of {c.repos} as a rate for private ones.
+- **A small agent test.** It was {c.agentRepos} repositories with one run each, with code comments removed, and our own reading was the answer key.

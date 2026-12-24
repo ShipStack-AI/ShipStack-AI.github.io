@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 \set QUIET on
+select :'defaults' = 'old' as is_old \gset
 \i fix-table.sql
 \set edit 'update public.billing set plan = ''pro'' where user_id = auth.uid()'
 \set add 'insert into public.billing (user_id, plan) values (auth.uid(), ''pro'')'
@@ -12,10 +13,13 @@ select test.expect('new user inserts own billing', test.as_user(:'add', :'third'
 select test.expect('user upserts billing', test.as_user(:'upsert'), 'refused') \g /dev/null
 select test.expect('user deletes billing', test.as_user('delete from public.billing'), 'refused') \g /dev/null
 select test.expect('user still edits display_name', test.as_user($$update public.profiles set display_name = 'Ana' where id = auth.uid()$$), '1 row(s)') \g /dev/null
+select test.expect('new user without a row reads billing', test.as_user('select * from public.billing', :'third'), '0 row(s)') \g /dev/null
 set local role service_role;
-update public.billing set plan = 'pro' where user_id = '22222222-2222-2222-2222-222222222222';
+insert into public.billing (user_id, plan)
+  values ('22222222-2222-2222-2222-222222222222', 'pro'), (:'third', 'pro')
+  on conflict (user_id) do update set plan = excluded.plan;
 reset role;
-select test.expect('the server changes a plan', (select plan from public.billing where user_id::text ~ '^2'), 'pro') \g /dev/null
+select test.expect('the server upserts a plan, with and without a row', (select string_agg(plan, ' ') from public.billing where user_id::text ~ '^[23]'), 'pro pro') \g /dev/null
 \echo the check:
 \i check.sql
 rollback;
@@ -28,12 +32,18 @@ select test.expect('with grant all and no RLS, user updates billing', test.as_us
 rollback;
 begin;
 create view public.account as select * from public.billing;
+\if :is_old
+\else
+  select test.expect('through a view that nobody granted', test.as_user($$update public.account set plan = 'pro'$$), 'refused') \g /dev/null
+\endif
+grant select, update on public.account to authenticated;
 select test.expect('through a view, user updates billing of everyone', test.as_user($$update public.account set plan = 'pro'$$), '2 row(s)') \g /dev/null
 \echo the check, with a view:
 \i check.sql
 rollback;
 begin;
 create view public.account with (security_invoker = true) as select * from public.billing;
+grant select, update on public.account to authenticated;
 select test.expect('through a security_invoker view', test.as_user($$update public.account set plan = 'pro'$$), 'refused') \g /dev/null
 rollback;
 begin;

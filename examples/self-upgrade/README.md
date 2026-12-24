@@ -1,11 +1,11 @@
 # Self-upgrade test
 
-The SQL from the note [13 of 64 Supabase projects let users edit their own plan, role or billing](https://shipstack-ai.github.io/notes/supabase-self-upgrade/), and the tests behind it.
+The SQL from the note [about users who can edit their own plan, role or billing](https://shipstack-ai.github.io/notes/supabase-self-upgrade/), and the tests behind it.
 
 - `flaw.sql`, `attack.sql`: the mistake, and the request that uses it
 - `check.sql`, `functions.sql`: read-only queries for your own project
 - `fix-table.sql`, `fix-columns.sql`: the two fixes
-- `run.sh`: runs all of it on a plain Postgres, including the ways the fixes fail
+- `run.sh`: runs all of it on a plain Postgres, including the ways the fixes fail, with the automatic grants that Supabase gave before 2026, without them, and for a project that changed over
 
 ```sh
 PGHOST=localhost PGUSER=postgres ./run.sh

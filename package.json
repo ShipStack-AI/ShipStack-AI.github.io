@@ -12,7 +12,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "node scripts/check-llms.mjs",
+    "test": "node scripts/check-llms.mjs && node scripts/check-links.mjs",
     "sync:snippets": "node scripts/sync-snippets.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "gen:images": "node scripts/gen-images.mjs"

@@ -1,5 +1,6 @@
 // Renders the static social card and touch icons into public/ with Playwright.
-// Run after changing the brand or the catalog: `pnpm gen:images` (outputs are committed).
+// Run after changing the brand, the catalog or the main project: `pnpm build && pnpm gen:images`
+// (outputs are committed). The lab's card shows the drawing from the built home page.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -40,6 +41,21 @@ p { margin-top: 18px; font-size: 30px; color: #3f3c36; letter-spacing: -.01em; }
 <div class="bin">${parts.map(([n, m]) => `<div class="c mono"><b>${n}</b>${m}</div>`).join('')}</div>
 </div><div class="tab"></div></body>`;
 
+const slip = readFileSync(join(root, 'dist/index.html'), 'utf8').match(/<svg class="slip slip--wide[\s\S]*?<\/svg>/)?.[0];
+if (!slip) throw new Error('No drawing in dist/index.html: run `pnpm build` first');
+const ogLab = `<!doctype html><style>${css}
+.f { position: absolute; inset: 40px; border: 1.5px solid #141414; background: rgb(244 241 234 / .6); }
+.k { padding: 26px 40px 0; font-size: 18px; }
+h1 { padding: 12px 40px 0; font-size: 72px; line-height: .94; letter-spacing: -.05em; font-weight: 700; }
+h1 b { color: #FF5B1F; }
+svg { position: absolute; left: 0; bottom: 0; width: 100%; fill: none; stroke: #141414; stroke-width: 1.5; font-family: M; }
+.slip__soil, .slip__sunk, .slip__sea path { stroke: #2B4C7E; } .slip__sunk { stroke-dasharray: 6 6; } .slip__ground, .slip__sea rect { stroke: none; }
+.slip__sea rect { fill: #2B4C7E; opacity: .09; } .slip__way { stroke-width: 3; } .slip__hull { stroke-width: 2.5; }
+.slip__prop, .slip__cell, .slip__screw { fill: #F4F1EA; } .slip__cell--low { fill: #FF5B1F; }
+.slip__text { fill: #141414; stroke: none; } .slip__no { font-weight: 700; } .slip__cable, .slip__note { display: none; }
+</style><body style="--w:1200px;--h:630px"><div class="f"><div class="k mono"><b>ShipStack AI</b></div>
+<h1>A lab that builds small<br>software products<b>.</b></h1>${slip}</div></body>`;
+
 const icon = (size) => `<!doctype html><style>${css} body{background:#F4F1EA;background-image:none;display:grid;place-items:center}</style>
 <body style="--w:${size}px;--h:${size}px"><svg viewBox="0 0 32 32" width="${size * 0.78}" height="${size * 0.78}">
 <rect x="1" y="1" width="30" height="30" fill="none" stroke="#141414" stroke-width="2"/><rect x="7" y="7" width="18" height="5" fill="#141414"/>
@@ -50,6 +66,7 @@ const browser = await chromium.launch();
 try {
   for (const [name, html, w, h] of [
     ['og.png', og, 1200, 630],
+    ['og-lab.png', ogLab, 1200, 630],
     ['apple-touch-icon.png', icon(180), 180, 180],
     ['icon-192.png', icon(192), 192, 192],
     ['icon-512.png', icon(512), 512, 512],

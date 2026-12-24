@@ -1,6 +1,7 @@
 // Text for /llms.txt and /llms-full.txt, the plain-text site for coding agents. Everything about a
 // module comes from modules.ts and the pinned snippets, so a new entry there shows up here too.
 import { code, GITHUB_ORG, type Module, modules, repoUrl, STATUS_LABEL, shortRef } from './modules';
+import { judged, PROJECT_STATUS, projects } from './projects';
 
 // The quickstart page as Markdown source, without the HTML list it is laid out in.
 const [quickstartSource = ''] = Object.values(
@@ -39,7 +40,7 @@ Installing straight from a git URL does not work: \`dist/\` is not committed.`;
 
 const intro = `# ShipStack AI
 
-> Small backend modules for TypeScript that you install, read and own. Each one does one job, has zero runtime dependencies in its core, and keeps its data in your database. Node 22+, ESM only, MIT licensed.`;
+> ShipStack AI is a lab that builds small software products. Its first project is the SaaS kit: small backend modules for TypeScript that you install, read and own. Each one does one job, has zero runtime dependencies in its core, and keeps its data in your database. Node 22+, ESM only, MIT licensed.`;
 
 /** `root` is the absolute URL the site is served from, without a trailing slash. */
 export function llmsTxt(root: string): string {
@@ -55,14 +56,18 @@ Read [llms-full.txt](${root}/llms-full.txt) before writing code: it has the impo
 
 ${install()}
 
-## Modules
+## Projects
+
+${projects.map((p) => `- [${p.no} ${p.name}](${root}${p.path}): ${PROJECT_STATUS[p.status]}, ${p.version}. To be judged on: ${judged(p).toLowerCase()}.${p.stoppedBecause ? ` Stopped: ${p.stoppedBecause}` : ''}`).join('\n')}
+
+## Modules of the SaaS kit
 
 ${list.join('\n')}
 
 ## Docs
 
 - [Everything in one file](${root}/llms-full.txt): how to choose, shared conventions, wiring and one example per module
-- [Quickstart](${root}/#quickstart): a Hono app with sign-in and rate limiting
+- [Quickstart](${root}/kit/#quickstart): a Hono app with sign-in and rate limiting
 ${pages.length > 0 ? `${pages.join('\n')}\n` : ''}
 ## Optional
 

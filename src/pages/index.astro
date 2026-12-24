@@ -1,23 +1,535 @@
 ---
-import Compare from '../components/Compare.astro';
-import Hero from '../components/Hero.astro';
-import OneShape from '../components/OneShape.astro';
-import PartsBin from '../components/PartsBin.astro';
-import Principles from '../components/Principles.astro';
-import Quickstart from '../components/Quickstart.astro';
-import Wiring from '../components/Wiring.astro';
+import SectionHead from '../components/SectionHead.astro';
+import Slipway from '../components/Slipway.astro';
+import { cap, judged, mainProject, PROJECT_STATUS, projects, type ProjectStatus, say } from '../data/projects';
 import Base from '../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const demos = projects.flatMap((p) => p.demos.map((d) => ({ ...d, no: p.no })));
+const undated = projects.filter((p) => p.status !== 'stopped' && !p.judgedOn);
+
+const drawing: [string, string][] = mainProject
+  ? [
+      ['Project', `${mainProject.no} ${mainProject.name}`],
+      ['Status', `${PROJECT_STATUS[mainProject.status]}, ${mainProject.version}`],
+      ['Started', mainProject.started],
+      ['To be judged on', judged(mainProject)],
+    ]
+  : [['Project', 'None at the moment']];
+
+const steps: [string, string][] = [
+  ['Pick one main project', 'The lab can have several projects, but only one of them is the main one. There is one slipway.'],
+  ['Build a small first version', 'It does a few things and it has to work. We put a demo on this site, so you can check it yourself.'],
+  ['Set a date', 'When we release a project, we set the date on which we judge it, and show it on this page.'],
+  ['Keep going or stop', 'On that date we decide. A project that we stop stays on this page, with the reason.'],
+];
+const states: [ProjectStatus, string][] = [
+  ['building', 'On the slipway. Not released yet.'],
+  ['live', 'Afloat. You can use it.'],
+  ['stopped', 'We have stopped work on it.'],
+];
+const inState = (s: ProjectStatus) => projects.filter((p) => p.status === s);
 ---
 
 <Base
-  title="ShipStack AI · Parts, not platforms."
-  description="Tested backend modules for TypeScript. Install one. Swap any adapter. Own your tables. MIT licensed."
+  area="lab"
+  title="ShipStack AI · A lab that builds small software products"
+  ogTitle="A lab that builds small software products"
+  description="ShipStack AI builds small software products, one main project at a time, and sets a date to judge each one. Project 01 is a kit of ten backend parts."
 >
-  <Hero />
-  <PartsBin />
-  <OneShape />
-  <Wiring />
-  <Quickstart />
-  <Compare />
-  <Principles />
+  <script is:inline define:vars={{ kit: `${base}/kit/` }}>
+    // The kit used to be the home page. Links to its sections still arrive here, so pass them on.
+    if (/^#(parts?|shape|wiring|quickstart|compare|principles)(-|$)/.test(location.hash)) location.replace(kit + location.hash);
+  </script>
+
+  <section class="hero wrap" aria-labelledby="lab-title">
+    <div class="hero__text">
+      <h1 id="lab-title">A lab that builds small software products<span class="dot">.</span></h1>
+      <div class="hero__side">
+        <p>
+          ShipStack AI works on one main project at a time. Each project starts with a small first version. At
+          release it gets a date, and on that date we keep going or stop.
+        </p>
+        {mainProject && (
+          <a class="btn btn--signal" href={`${base}${mainProject.path}`}>
+            See project {mainProject.no} <span class="arrow" aria-hidden="true">→</span>
+          </a>
+        )}
+      </div>
+    </div>
+
+    <figure class="sheet">
+      <div class="sheet__wide"><Slipway id="w" size="wide" status={mainProject?.status ?? null} parts={mainProject?.parts} build /></div>
+      <div class="sheet__narrow"><Slipway id="n" size="narrow" status={mainProject?.status ?? null} parts={mainProject?.parts} build /></div>
+      <dl class="sheet__title">
+        {drawing.map(([k, v]) => <div><dt class="label">{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <figcaption>
+        {!mainProject
+          ? 'The slipway is empty. There is no main project at the moment.'
+          : `Each block of the ship is one of the ${say(mainProject.parts.length)} parts of ${mainProject.name.replace(/^The/, 'the')}. ${
+              mainProject.status === 'live' ? 'It is released, so it is in the water.' : 'They are built, but not released, so the ship is still on land.'
+            }`}
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="section" id="projects" aria-labelledby="projects-title">
+    <div class="wrap">
+      <SectionHead
+        no="01"
+        kicker="Projects"
+        title={projects.length === 1 ? 'There is one project so far.' : `${cap(say(projects.length))} projects.`}
+        id="projects-title"
+      />
+      <ol class="projects" role="list">
+        {projects.map((p) => (
+          <li class="project" id={`project-${p.no}`}>
+            <span class="project__no" aria-hidden="true">{p.no}</span>
+            <div class="project__main">
+              <p class="project__state">
+                <span class:list={['chip', p.status === 'live' ? 'chip--built' : 'chip--in-progress']}>{PROJECT_STATUS[p.status]}</span>
+                <span class="mono">{p.version}, started {p.started}</span>
+              </p>
+              <h3><a href={`${base}${p.path}`}>{p.name}</a></h3>
+              <p class="project__sum">{p.summary}</p>
+              {p.stoppedBecause && <p class="project__sum"><strong>Why it stopped:</strong> {p.stoppedBecause}</p>}
+              <a class="btn" href={`${base}${p.path}`}>{p.link} <span class="arrow" aria-hidden="true">→</span></a>
+            </div>
+            <dl class="project__facts">
+              {[...p.facts, ...(p.main || p.status === 'stopped' ? [] : [['To be judged on', judged(p)]])].map(([k, v]) => (
+                <div><dt class="label">{k}</dt><dd>{v}</dd></div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  {demos.length > 0 && (
+    <section class="section" id="demos" aria-labelledby="demos-title">
+      <div class="wrap">
+        <SectionHead no="02" kicker="Demos" title="See it work. See where it fails." id="demos-title">
+          We want you to be able to check what we say. Each demo replays runs that were recorded from the real code, and
+          it includes the cases that the code does not catch.
+        </SectionHead>
+        <ul class="demos" role="list">
+          {demos.map((d) => (
+            <li class="demo">
+              <h3><a href={`${base}${d.path}`}>{d.name}</a></h3>
+              <p>{d.body}</p>
+              <dl class="demo__runs">
+                {d.results.map((r) => (
+                  <div class={`run run--${r.kind}`}>
+                    <dt><span class="run__mark" aria-hidden="true"></span>{r.label}</dt>
+                    <dd>
+                      <span class="run__did">{r.did}</span>
+                      <code>{r.got}</code>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <span class="demo__go mono" aria-hidden="true">Open the demo →</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <section class="section" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <SectionHead no={demos.length > 0 ? '03' : '02'} kicker="How we decide" title="How a project starts, and how it stops." id="how-title" />
+      <div class="how">
+        <ol class="steps" role="list">
+          {steps.map(([t, body], i) => (
+            <li>
+              <span class="steps__no mono" aria-hidden="true">{i + 1}</span>
+              <div>
+                <h3>{t}</h3>
+                <p>{body}</p>
+                {i === 2 && undated.length > 0 && (
+                  <p class="steps__now">
+                    Project {undated.map((p) => p.no).join(', ')} is not released, so it has no date yet.
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div class="states">
+          <h3 class="label label--ink">What the drawing means</h3>
+          <ul role="list">
+            {states.map(([s, body]) => (
+              <li>
+                <Slipway id={`s-${s}`} size="small" status={s} parts={s === 'stopped' ? [] : ['', '', '', '', '', '']} />
+                <div>
+                  <h4>{PROJECT_STATUS[s]}</h4>
+                  <p>{body}</p>
+                  <p class="mono states__n">
+                    {inState(s).length === 0 ? 'No project' : `Project ${inState(s).map((p) => p.no).join(', ')}`}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
 </Base>
+
+<style>
+  .dot {
+    color: var(--signal);
+  }
+
+  /* ---------- hero ---------- */
+  .hero {
+    padding-block: var(--s6) var(--s10);
+  }
+  .hero__text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: var(--s4) var(--s8);
+    align-items: end;
+  }
+  h1 {
+    max-width: 13.5ch;
+    margin-left: -0.04em;
+    font-size: clamp(2.75rem, 7.4vw, 6.25rem);
+    letter-spacing: -0.05em;
+    line-height: 0.92;
+  }
+  .hero__side {
+    display: grid;
+    gap: var(--s3);
+    justify-items: start;
+    font-size: 1.125rem;
+    color: var(--ink-2);
+  }
+
+  /* The drawing sheet: a frame, the drawing, and a title block along the bottom. */
+  .sheet {
+    margin: var(--s5) 0 0;
+    border: 1.5px solid var(--ink);
+    outline: 1px solid var(--line-strong);
+    outline-offset: 6px;
+    background: color-mix(in srgb, var(--paper) 70%, transparent);
+  }
+  .sheet__narrow {
+    display: none;
+  }
+  .sheet__title {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin: 0;
+    border-block: 1.5px solid var(--ink);
+    background: var(--paper);
+  }
+  .sheet__title div {
+    padding: 10px var(--s2) 12px;
+  }
+  .sheet__title div + div {
+    border-left: 1px solid var(--line-strong);
+  }
+  dd {
+    margin: 0;
+  }
+  .sheet__title dd {
+    font-weight: 600;
+  }
+  figcaption {
+    padding: 12px var(--s2);
+    background: var(--paper);
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+  }
+
+  /* ---------- projects ---------- */
+  .projects,
+  .demos,
+  .steps,
+  .states ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .project {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 4fr);
+    gap: var(--s4) var(--s6);
+    align-items: start;
+    padding-block: var(--s4);
+    border-top: 2px solid var(--ink);
+  }
+  .project__no {
+    font-size: clamp(5rem, 15vw, 12rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 0.74;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--ink);
+  }
+  .project__main {
+    display: grid;
+    gap: var(--s2);
+    justify-items: start;
+  }
+  .project__state {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s2);
+    align-items: center;
+    font-size: 0.8125rem;
+    color: var(--ink-2);
+  }
+  .project h3 {
+    font-size: clamp(2rem, 4vw, 3rem);
+  }
+  h3 a {
+    text-decoration: none;
+  }
+  .project__sum {
+    max-width: 46ch;
+    margin-bottom: var(--s1);
+    font-size: 1.125rem;
+    color: var(--ink-2);
+  }
+  .project__facts {
+    margin: 0;
+    border-top: 1px solid var(--line-strong);
+  }
+  .project__facts div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s2);
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .project__facts dd {
+    font-weight: 600;
+    text-align: right;
+  }
+
+  /* ---------- demos ---------- */
+  .demos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: var(--s3);
+  }
+  .demo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    padding: var(--s3);
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    transition:
+      transform 160ms var(--ease),
+      box-shadow 160ms var(--ease);
+  }
+  .demo:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--shadow);
+  }
+  .demo h3 {
+    font-size: 2rem;
+  }
+  /* The whole card opens the demo, with one link for keyboards and screen readers. */
+  .demo h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .demo h3 a:focus-visible {
+    outline: none;
+  }
+  .demo:has(a:focus-visible) {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+  }
+  .demo > p {
+    max-width: 48ch;
+    color: var(--ink-2);
+  }
+  .demo__runs {
+    margin: auto 0 0;
+    border: 1px solid var(--line-strong);
+  }
+  .run {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: var(--s2);
+    padding: 12px;
+  }
+  .run + .run {
+    border-top: 1px solid var(--line-strong);
+  }
+  .run dt {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    align-self: start;
+    font-weight: 700;
+  }
+  .run__mark {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--ink);
+    background: var(--ink);
+  }
+  .run--fails .run__mark {
+    border-color: var(--signal);
+    background: linear-gradient(45deg, transparent 42%, var(--signal) 42% 58%, transparent 58%);
+  }
+  .run dd {
+    display: grid;
+    gap: 4px;
+    font-size: 0.9375rem;
+  }
+  .run__did {
+    overflow-wrap: anywhere;
+  }
+  .run code {
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+  }
+  .run--fails code {
+    color: var(--signal-ink);
+  }
+  .demo__go {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  /* ---------- how ---------- */
+  .how {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--s6) var(--s8);
+    align-items: start;
+  }
+  .steps li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: var(--s2);
+    padding-block: var(--s3);
+    border-top: 1px solid var(--line-strong);
+  }
+  .steps li:first-child {
+    border-top: 2px solid var(--ink);
+  }
+  .steps__no {
+    font-weight: 700;
+    line-height: 1.75rem;
+    color: var(--signal-ink);
+  }
+  .steps h3 {
+    margin-bottom: var(--s1);
+    font-size: 1.5rem;
+    line-height: 1.75rem;
+  }
+  .steps p {
+    max-width: 56ch;
+    color: var(--ink-2);
+  }
+  .steps .steps__now {
+    margin-top: 12px;
+    padding-left: 12px;
+    border-left: 3px solid var(--signal);
+    color: var(--ink);
+  }
+  .states {
+    padding: var(--s3);
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+  }
+  .states li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s3);
+    align-items: center;
+    padding-block: var(--s2);
+  }
+  .states li + li {
+    border-top: 1px solid var(--line-strong);
+  }
+  .states li:last-child {
+    padding-bottom: 0;
+  }
+  .states h4 {
+    margin-bottom: 4px;
+    font-size: 1.125rem;
+  }
+  .states p {
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  .states .states__n {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+    color: var(--ink-3);
+  }
+
+  @media (max-width: 1000px) {
+    .project {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+    .project__facts {
+      grid-column: 1 / -1;
+    }
+    .how {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 860px) {
+    .hero__text {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hero__side {
+      max-width: 46ch;
+    }
+  }
+  @media (max-width: 640px) {
+    .hero {
+      padding-top: var(--s4);
+    }
+    .sheet__wide {
+      display: none;
+    }
+    .sheet__narrow {
+      display: block;
+    }
+    .sheet {
+      outline-offset: 4px;
+    }
+    .sheet__title {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sheet__title div {
+      padding-inline: 12px;
+    }
+    .sheet__title div:nth-child(odd) {
+      border-left: 0;
+    }
+    .sheet__title div:nth-child(n + 3) {
+      border-top: 1px solid var(--line-strong);
+    }
+    .project {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .run {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+  }
+</style>

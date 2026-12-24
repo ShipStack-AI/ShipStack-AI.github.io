@@ -2,6 +2,7 @@
 import AuditBench from '../components/AuditBench.astro';
 import CodeBlock from '../components/CodeBlock.astro';
 import SectionHead from '../components/SectionHead.astro';
+import { literal } from '../data/audit-bench';
 import demo from '../data/audit-demo.json';
 import { modules, STATUS_LABEL } from '../data/modules';
 import Base from '../layouts/Base.astro';
@@ -29,7 +30,6 @@ const matrix = attacks.map(([id, label]) => ({
 
 const [committed, failed] = demo.transaction.runs;
 const { operate } = demo;
-const json = (v: unknown) => JSON.stringify(v, null, 2).replace(/"([a-zA-Z]+)":/g, '$1:').replace(/([0-9a-f]{8})[0-9a-f]{56}/g, '$1…');
 const uses = [
   {
     title: 'Ask one tenant’s log',
@@ -40,20 +40,20 @@ const uses = [
   {
     title: 'Hand over a file',
     body: 'export() streams JSON Lines, oldest first, with the same filters. Each line carries its hashes.',
-    code: operate.export.code,
-    out: operate.export.lines.map((l) => `{"seq":${l.seq},"id":"${l.id}", … "hash":"${l.hash.slice(0, 8)}…"}`).join('\n'),
+    code: operate.jsonl.code,
+    out: operate.jsonl.lines.map((l) => `{"seq":${l.seq},"id":"${l.id}", … "hash":"${l.hash.slice(0, 8)}…"}`).join('\n'),
   },
   {
     title: 'Delete old entries, keep the proof',
     body: 'purge() checks the entries first, then leaves a checkpoint behind. The rest of the chain continues from there and still verifies.',
     code: `${operate.purge.code}\n${operate.purge.verifyCode}`,
-    out: `${json(operate.purge.result).replace(/\s+/g, ' ')}\n${json(operate.purge.verify).replace(/\s+/g, ' ')}`,
+    out: `${literal(operate.purge.result)}\n${literal(operate.purge.verify)}`,
   },
   {
     title: 'Keep secrets out',
     body: 'Redaction runs before hashing and storage, by key name and by the shape of the value. It is a safety net: a secret of unknown shape under a harmless name is stored.',
     code: operate.redact.code,
-    out: json(operate.redact.stored),
+    out: literal(operate.redact.stored),
   },
 ];
 
@@ -91,7 +91,7 @@ const limits = [
   ['Plain hashes can be rebuilt.', 'Use an HMAC key from the first entry; a key cannot be added to an existing chain. Your own servers hold the key, so it does not protect against them.'],
   ['A cut-off end needs an anchor.', 'Save the head that verify() returns somewhere the database admin cannot change. Entries added after the last anchor can still be cut off.'],
   ['Single entries cannot be erased.', 'That matters for privacy requests. Store pseudonymous ids and delete the mapping instead.'],
-  ['One tenant writes one entry at a time.', 'Recording inside a transaction makes that tenant’s other writers wait until it ends, 10 seconds at most by default. Record last, just before the commit.'],
+  ['One tenant writes one entry at a time.', 'Recording inside a transaction makes that tenant’s other writers wait. By default they give up after 10 seconds. Record last, just before the commit.'],
   ['Events from other parts can get lost.', 'If the store is down, a sink event is dropped unless you handle onSinkError or put a queue in between.'],
   ['It cannot tell whether an entry was true.', 'Nor whether every action was recorded, or whether the server clock was right.'],
 ];

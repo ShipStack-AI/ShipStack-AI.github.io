@@ -1,7 +1,7 @@
 {
   "$comment": "Written by scripts/record-audit-demo.mjs. Do not edit: every value is what the module returned.",
   "package": "@shipstack-ai/audit-log",
-  "ref": "f465002e2a6e34a86b7112615dc99239d1d87d5a",
+  "ref": "97e96a55e9eb2b4537c01efc7913927286ba142b",
   "tenant": "acme",
   "refused": {
     "edit": {
@@ -1081,7 +1081,7 @@
         }
       ]
     },
-    "export": {
+    "jsonl": {
       "code": "for await (const line of audit.export({ tenantId: 'acme', actorId: 'user_sam' }))\n  out.write(line)",
       "lines": [
         {

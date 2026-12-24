@@ -3,7 +3,7 @@
   "package": "@shipstack-ai/audit-log",
   "repo": "ShipStack-AI/audit-log",
   "path": "examples/basic.ts",
-  "ref": "f465002e2a6e34a86b7112615dc99239d1d87d5a",
+  "ref": "97e96a55e9eb2b4537c01efc7913927286ba142b",
   "imports": {
     "../src/index.js": "@shipstack-ai/audit-log",
     "../src/stores/memory.js": "@shipstack-ai/audit-log/memory",

@@ -189,3 +189,11 @@ export function paths(up: number[], down: number[]) {
     downLine: `M0,${r(down[0]!)}${forward(down)}`,
   };
 }
+
+/** A result the way the console prints it, on one line and with hashes cut to 8 digits. */
+export const literal = (value: unknown) =>
+  JSON.stringify(value, null, 1)
+    .replace(/\s+/g, ' ')
+    .replace(/"([a-zA-Z]+)":/g, '$1:')
+    .replace(/([0-9a-f]{8})[0-9a-f]{56}/g, '$1…')
+    .replaceAll('"', "'");

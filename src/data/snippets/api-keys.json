@@ -3,7 +3,7 @@
   "package": "@shipstack-ai/api-keys",
   "repo": "ShipStack-AI/api-keys",
   "path": "examples/basic.ts",
-  "ref": "cb4b4197859a7fe587b6449418d0d116a3f0353b",
+  "ref": "9afcd02b57904819ea62ce9b57376d8f24bdf705",
   "imports": {
     "../src/index.js": "@shipstack-ai/api-keys",
     "../src/stores/memory.js": "@shipstack-ai/api-keys/memory",

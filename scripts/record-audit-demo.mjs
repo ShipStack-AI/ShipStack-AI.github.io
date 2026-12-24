@@ -160,7 +160,7 @@ for (const mode of ['plain', 'keyed']) {
     const redacted = await exec(record);
     operate = {
       query: { code: query, entries: queried.entries.map((e) => ({ seq: e.seq, type: e.type, actor: e.actor.id })) },
-      export: { code: exportCode, lines: exported.trimEnd().split('\n').map((l) => JSON.parse(l)) },
+      jsonl: { code: exportCode, lines: exported.trimEnd().split('\n').map((l) => JSON.parse(l)) },
       purge: { code: purge, result: purged, verifyCode: verify, verify: afterPurge },
       redact: { code: record, stored: redacted.data },
     };

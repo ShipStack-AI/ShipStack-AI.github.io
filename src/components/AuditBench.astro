@@ -74,7 +74,7 @@ const phases = ['Record', 'Tamper', 'Verify'];
   <ol class="chain" role="list" aria-label="Entries of tenant acme, oldest first">
     {
       v.rows.map((row, i) => (
-        <li class="link" data-state={row.state} data-changed={row.changed ? '' : undefined}>
+        <li class="link" data-state={row.state} data-changed={row.changed}>
           <div class="link__row">
             <span class="link__seq">
               <span class="visually-hidden">Entry </span>
@@ -207,7 +207,7 @@ const phases = ['Record', 'Tamper', 'Verify'];
       v.rows.forEach((row, i) => {
         const li = rows[i]!;
         li.dataset.state = row.state;
-        flag(li, 'data-changed', row.changed);
+        li.dataset.changed = row.changed;
         text('.link__data', row.data, li);
         text('.link__hash', row.hash.slice(0, 8) || '········', li);
         text('.link__mark', row.mark, li);
@@ -319,6 +319,7 @@ const phases = ['Record', 'Tamper', 'Verify'];
 
 <style>
   .bench {
+    container-type: inline-size;
     --piece: var(--paper-2);
     --piece-alt: var(--paper-3);
     min-width: 0;
@@ -377,7 +378,7 @@ const phases = ['Record', 'Tamper', 'Verify'];
     justify-content: center;
     gap: 8px;
     min-height: 40px;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
@@ -474,7 +475,8 @@ const phases = ['Record', 'Tamper', 'Verify'];
   .link[data-state='checked'] .link__mark {
     color: var(--ink);
   }
-  .link[data-changed] :is(.link__data, .link__hash) {
+  .link[data-changed~='data'] .link__data,
+  .link[data-changed~='hash'] .link__hash {
     color: var(--signal-ink);
     font-weight: 700;
   }
@@ -499,7 +501,9 @@ const phases = ['Record', 'Tamper', 'Verify'];
 
   .seam {
     display: block;
-    width: 100%;
+    /* Side strokes are centred on the edge; the rows draw theirs inside. */
+    width: calc(100% - 1.5px);
+    margin-inline: 0.75px;
     height: 20px;
     overflow: visible;
   }
@@ -666,10 +670,12 @@ const phases = ['Record', 'Tamper', 'Verify'];
       display: none;
     }
   }
-  @media (max-width: 640px) {
+  @container (max-width: 640px) {
     .bench__setup {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  @media (max-width: 640px) {
     .opts__row {
       display: grid;
       grid-template-columns: 1fr 1fr;

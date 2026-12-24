@@ -39,7 +39,8 @@ export interface RowView {
   hash: string;
   mark: string;
   state: 'waiting' | 'linked' | 'checked' | 'bad' | 'gone' | 'skipped';
-  changed: boolean;
+  /** What differs from the recorded entry. */
+  changed: '' | 'hash' | 'data hash' | 'data';
 }
 /** Two edges that should meet: the hash above, and what the piece below was cut to. */
 export interface SeamView {
@@ -64,10 +65,10 @@ export const runKey = (c: Choice) => `${c.attack}/${c.mode}${c.anchored ? '/anch
 export const N = 5;
 
 export const ATTACKS: [Attack, string][] = [
-  ['edit', 'Edit a row'],
-  ['delete', 'Delete a row'],
-  ['rewrite', 'Rewrite hashes too'],
-  ['truncate', 'Cut off the end'],
+  ['edit', 'Edit row'],
+  ['delete', 'Delete row'],
+  ['rewrite', 'Rebuild hashes'],
+  ['truncate', 'Cut the end'],
 ];
 
 export function frames(d: BenchData, c: Choice): Frame[] {
@@ -118,8 +119,10 @@ export function view(d: BenchData, c: Choice, frame: Frame | null): View {
   const rows = chain.map((original, i): RowView => {
     const seq = i + 1;
     const row = rowsNow[i];
-    if (f.recorded < seq) return { data: original.data, hash: '', mark: 'waiting', state: 'waiting', changed: false };
-    const base = { data: row?.data ?? 'no row', hash: row?.hash ?? '', changed: !!row && (row.data !== original.data || row.hash !== original.hash) };
+    if (f.recorded < seq) return { data: original.data, hash: '', mark: 'waiting', state: 'waiting', changed: '' };
+    const parts = row ? [row.data !== original.data && 'data', row.hash !== original.hash && 'hash'] : [];
+    const changed = parts.filter(Boolean).join(' ') as RowView['changed'];
+    const base = { data: row?.data ?? 'no row', hash: row?.hash ?? '', changed };
     if (seq === brokenAt) return { ...base, mark: result.reason!, state: 'bad' };
     if (!row) return { ...base, mark: 'deleted', state: 'gone' };
     if (f.at && seq <= f.at && !(seq === f.at && !f.done)) return { ...base, mark: 'checked', state: 'checked' };
@@ -185,8 +188,8 @@ export function paths(up: number[], down: number[]) {
     up: `M0,-1${forward(up)}V-1Z`,
     down: `M0,17${forward(down)}V17Z`,
     gap: `M0,${r(up[0]!)}${forward(up)}${back}Z`,
-    upLine: `M0,${r(up[0]!)}${forward(up)}`,
-    downLine: `M0,${r(down[0]!)}${forward(down)}`,
+    upLine: `M0,-1${forward(up)}V-1`,
+    downLine: `M0,17${forward(down)}V17`,
   };
 }
 

@@ -9,7 +9,8 @@ export async function approveRefund(pool: Pool, keys: AuditKey[], a: Approval) {
   try {
     await tx.query('BEGIN');
     await tx.query(
-      "UPDATE refunds SET status = 'approved', approved_by = $3 WHERE tenant_id = $1 AND id = $2",
+      `UPDATE refunds SET status = 'approved', approved_by = $3
+       WHERE tenant_id = $1 AND id = $2`,
       [a.tenantId, a.refundId, a.userId],
     );
 

@@ -28,6 +28,7 @@ const next = modules[(i + 1) % modules.length]!;
       <h1>{m.name}</h1>
       <p class="ds__purpose">{m.purpose}</p>
       <code class="ds__pkg">{m.pkg}</code>
+      {m.page && <a class="btn ds__page" href={`${base}${m.page.path}`}>{m.page.label} <span class="arrow" aria-hidden="true">→</span></a>}
     </header>
 
     <div class="ds__grid">
@@ -38,7 +39,7 @@ const next = modules[(i + 1) % modules.length]!;
           <div><dt class="label">Adapters</dt><dd>{m.adapters.join(', ')}</dd></div>
           {m.spec.map(([k, v]) => <div><dt class="label">{k}</dt><dd>{v}</dd></div>)}
           <div><dt class="label">npm</dt><dd>{m.published ? <a href={npmUrl(m)}>{m.pkg}</a> : 'not published yet'}</dd></div>
-          <div><dt class="label">Source</dt><dd><a href={repoUrl(m)} rel="noopener">github.com/ShipStack-AI/{m.repo}</a></dd></div>
+          <div><dt class="label">Source</dt><dd>{m.sourcePublic ? <a href={repoUrl(m)} rel="noopener">github.com/{m.snapshot.repo}</a> : 'repository not public yet'}</dd></div>
         </dl>
         <h2 class="label label--ink ds__def-h">Deferred (not in v0.1)</h2>
         <ul class="ds__deferred">{m.deferred.map((d) => <li>{d}</li>)}</ul>
@@ -49,11 +50,15 @@ const next = modules[(i + 1) % modules.length]!;
         <CodeBlock
           code={code(m)}
           label={m.snapshot.path}
-          note={`${m.note ? `${m.note} ` : ''}Verbatim from ShipStack-AI/${m.repo}@${shortRef(m)}, relative imports rewritten to package paths.`}
+          note={`${m.note ? `${m.note} ` : ''}Verbatim from ${m.snapshot.repo}@${shortRef(m)}, relative imports rewritten to package paths.`}
         />
-        <p class="ds__src mono">
-          <a href={commitUrl(m)} rel="noopener">View this file at {shortRef(m)} on GitHub ↗</a>
-        </p>
+        {
+          m.sourcePublic && (
+            <p class="ds__src mono">
+              <a href={commitUrl(m)} rel="noopener">View this file at {shortRef(m)} on GitHub ↗</a>
+            </p>
+          )
+        }
       </section>
     </div>
 
@@ -98,6 +103,10 @@ const next = modules[(i + 1) % modules.length]!;
   .ds__pkg {
     font-size: 0.9375rem;
     color: var(--signal-ink);
+  }
+  .ds__page {
+    justify-self: start;
+    margin-top: var(--s1);
   }
   .ds__grid {
     display: grid;

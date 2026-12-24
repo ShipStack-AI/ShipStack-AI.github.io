@@ -2,6 +2,7 @@
 import { GITHUB_ORG, modules } from '../data/modules';
 import SectionHead from './SectionHead.astro';
 
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const W = 200;
 const H = 88;
 const pos: Record<string, [number, number]> = {
@@ -12,8 +13,18 @@ const pos: Record<string, [number, number]> = {
   jobs: [580, 312],
   billing: [40, 480],
   webhooks: [580, 480],
+  'api-keys': [960, 168],
   'file-storage': [960, 312],
+  'audit-log': [580, 660],
 };
+// The event port sits on each chip's outer side, and a riser leads from there to audit-log.
+const portX = (x: number) => (x === 40 ? x - 4 : x + W - 4);
+const events = [
+  { from: 'auth', d: 'M40,164 H16 V704 H580' },
+  { from: 'rbac', d: 'M780,92 H796 V704 H780' },
+  { from: 'api-keys', d: 'M1160,236 H1184 V704 H780' },
+];
+const stubs = ['M40,380 H16', 'M40,548 H16', 'M780,236 H796', 'M780,380 H796', 'M780,548 H796', 'M1160,380 H1184'];
 const anyWip = modules.some((m) => m.status !== 'built');
 const chips = modules.map((m) => ({ m, x: pos[m.slug]![0], y: pos[m.slug]![1] }));
 
@@ -24,6 +35,8 @@ const wires = [
   { from: 'notifications', to: 'jobs', signal: 'QueueLike', d: 'M240,356 H580', lx: 410, ly: 356, carries: 'notify() enqueues notifications.deliver; a jobs worker sends it' },
   { from: 'webhooks', to: 'jobs', signal: 'QueueLike', d: 'M680,480 V400', lx: 692, ly: 444, anchor: 'start', carries: 'retries scheduled with delayMs instead of an inline loop' },
   { from: 'billing', to: 'webhooks', signal: 'ShipStackEvent', d: 'M240,524 H580', lx: 410, ly: 524, carries: 'billing.subscription.* events forwarded to webhooks.send()' },
+  { from: 'api-keys', to: 'rate-limit', signal: 'RateLimiterLike', d: 'M960,212 H780', lx: 870, ly: 212, carries: 'createApiKeys({ rateLimiter }) limits each key after it was verified' },
+  { from: 'api-keys', to: 'rbac', signal: 'Principal', d: 'M1060,168 V68 H780', lx: 920, ly: 68, carries: 'a verified key is a principal; give its id a role and rbac.can() answers' },
 ];
 ---
 
@@ -36,13 +49,23 @@ const wires = [
 
     <div class="wiring crop">
       <div class="wiring__scroll">
-        <svg class="wiring__svg" viewBox="0 0 1200 600" role="img" aria-labelledby="wd-title wd-desc">
+        <svg class="wiring__svg" viewBox="0 0 1200 768" role="img" aria-labelledby="wd-title wd-desc">
           <title id="wd-title">Schematic of how ShipStack parts connect</title>
           <desc id="wd-desc">
             auth connects to rbac via Principal and to rate-limit via RateLimiterLike. notifications and webhooks
-            connect to jobs via QueueLike. billing connects to webhooks via ShipStackEvent. file-storage stands alone. The
-            netlist table below lists the same connections.
+            connect to jobs via QueueLike. billing connects to webhooks via ShipStackEvent. api-keys connects to
+            rate-limit via RateLimiterLike and to rbac via Principal. The event port of every other part leads to
+            audit-log. The netlist table below lists the same connections.
           </desc>
+
+          <g class="evt">
+            {[...events.map((e) => e.d), ...stubs].map((d) => <path class="evt__path" d={d} />)}
+            {events.map((e) => <path class="evt__pulse" d={e.d} pathLength="1" />)}
+            <g class="wire__label evt__label">
+              <rect x="235" y="693" width="125" height="22" />
+              <text x="298" y="708" text-anchor="middle">ShipStackEvent</text>
+            </g>
+          </g>
 
           <g class="wires">
             {
@@ -75,23 +98,21 @@ const wires = [
                   {m.status === 'built' ? 'BUILT' : 'IN PROGRESS'}
                 </text>
                 <text class="chip-g__name" x={x + 14} y={y + 62}>{m.name}</text>
-                <rect class="chip-g__evt" x={x + W - 34} y={y + H - 4} width="20" height="8" />
+                {m.slug !== 'audit-log' && <rect class="chip-g__evt" x={portX(x)} y={y + 58} width="8" height="20" />}
               </g>
             ))
           }
 
-          <text class="aside" x="1060" y="436" text-anchor="middle">standalone</text>
-          <text class="aside" x="1060" y="456" text-anchor="middle">no wires needed</text>
 
-          <g class="legend" transform="translate(960 40)">
+          <g class="legend" transform="translate(960 456)">
             <rect class="legend__box" x="0" y="0" width="200" height={anyWip ? 200 : 160} />
             <text class="legend__title" x="16" y="28">LEGEND</text>
             <line class="wire__path legend__wire" x1="16" y1="56" x2="64" y2="56" />
             <text class="legend__text" x="76" y="60">structural type</text>
             <rect class="chip-g__body legend__solid" x="16" y="80" width="48" height="24" />
             <text class="legend__text" x="76" y="96">part, v0.1 built</text>
-            <rect class="chip-g__evt" x="30" y="128" width="20" height="8" />
-            <text class="legend__text" x="76" y="136">EVT: onEvent</text>
+            <rect class="chip-g__evt" x="36" y="122" width="8" height="20" />
+            <text class="legend__text" x="76" y="136">event port</text>
             {
               anyWip && (
                 <>
@@ -129,9 +150,9 @@ const wires = [
           <span class="net__wire net__wire--evt">
             <span class="net__sig">ShipStackEvent</span>
           </span>
-          <span class="net__chip">your app</span>
+          <span class="net__chip">audit-log</span>
         </div>
-        <p class="net__carries">each state-changing command calls onEvent: pipe it to an audit table, logs or analytics</p>
+        <p class="net__carries">state-changing commands call onEvent; pass audit.onEvent to store them, or your own function</p>
       </li>
       <li class="net net--solo">
         <span class="net__id mono">—</span>
@@ -171,16 +192,19 @@ const wires = [
           <tr>
             <td class="mono">EVT</td>
             <td class="mono">every part</td>
-            <td class="mono">your app</td>
+            <td class="mono">audit-log</td>
             <td><code>ShipStackEvent</code></td>
-            <td>each state-changing command calls onEvent: pipe it to an audit table, logs or analytics</td>
+            <td>state-changing commands call onEvent; pass audit.onEvent to store them, or your own function</td>
           </tr>
         </tbody>
       </table>
     </div>
 
     <p class="example">
-      See every part wired into one app:
+      What happens to those events: <a href={`${base}/audit-log/`}>audit-log, with a demo you can tamper with</a>.
+    </p>
+    <p class="example">
+      See the first eight parts wired into one app:
       <a href={`${GITHUB_ORG}/website/tree/main/examples/saas-api`} rel="noopener">examples/saas-api</a>, a small Hono
       and Postgres API. You can read it today; you cannot run it yet, because the packages are not on npm and the module
       repos are private.
@@ -358,9 +382,28 @@ const wires = [
   .chip-g__evt {
     fill: var(--blue);
   }
-  .aside {
-    fill: var(--ink-3);
-    font-size: 12px;
+  .evt__path,
+  .evt__pulse {
+    fill: none;
+    stroke: var(--blue);
+    stroke-width: 1.5;
+  }
+  .evt__label rect {
+    stroke: var(--blue);
+  }
+  /* One event travels to audit-log, once, after the wires are drawn. Invisible at rest. */
+  .evt__pulse {
+    stroke-width: 7;
+    stroke-dasharray: 0.03 1.1;
+    stroke-dashoffset: 0.03;
+  }
+  .is-armed.is-drawn .evt__pulse {
+    animation: evt-pulse 1500ms cubic-bezier(0.5, 0, 0.3, 1) 2300ms;
+  }
+  @keyframes evt-pulse {
+    to {
+      stroke-dashoffset: -1;
+    }
   }
   .legend__box {
     fill: var(--paper-2);

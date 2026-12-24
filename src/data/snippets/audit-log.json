@@ -1,0 +1,14 @@
+{
+  "module": "audit-log",
+  "package": "@shipstack-ai/audit-log",
+  "repo": "ShipStack-AI/audit-log",
+  "path": "examples/basic.ts",
+  "ref": "97e96a55e9eb2b4537c01efc7913927286ba142b",
+  "imports": {
+    "../src/index.js": "@shipstack-ai/audit-log",
+    "../src/stores/memory.js": "@shipstack-ai/audit-log/memory",
+    "../src/stores/postgres.js": "@shipstack-ai/audit-log/postgres",
+    "../src/testing/contract.js": "@shipstack-ai/audit-log/testing"
+  },
+  "code": "import { createAuditLog } from '../src/index.js';\nimport { memoryStore } from '../src/stores/memory.js';\n\n// Swap memoryStore() for postgresStore({ client: pool }) in production.\nconst audit = createAuditLog({ store: memoryStore() });\n\nawait audit.record({\n  tenantId: 'acme',\n  type: 'invoices.export.created',\n  actor: { id: 'user_1', type: 'user' },\n  subject: { type: 'invoice', id: 'inv_1' },\n  data: { format: 'csv', apiKey: 'never stored' },\n});\n\nconst { entries } = await audit.query({ tenantId: 'acme', actorId: 'user_1' });\nconsole.log(entries[0]?.type, entries[0]?.data); // { format: 'csv', apiKey: '[REDACTED]' }\nconsole.log(await audit.verify({ tenantId: 'acme' })); // { ok: true, checked: 1, head: ... }\n"
+}

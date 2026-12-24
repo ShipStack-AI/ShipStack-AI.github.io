@@ -8,6 +8,8 @@
     { "module": "jobs", "repo": "ShipStack-AI/jobs", "localDir": "jobs", "path": "examples/basic.ts" },
     { "module": "file-storage", "repo": "ShipStack-AI/file-storage", "localDir": "file-storage", "path": "examples/basic.ts" },
     { "module": "webhooks", "repo": "ShipStack-AI/webhooks", "localDir": "webhooks", "path": "examples/basic.ts" },
-    { "module": "billing", "repo": "ShipStack-AI/billing", "localDir": "billing", "path": "examples/basic.ts" }
+    { "module": "billing", "repo": "ShipStack-AI/billing", "localDir": "billing", "path": "examples/basic.ts" },
+    { "module": "audit-log", "repo": "ShipStack-AI/audit-log", "localDir": "audit-log", "path": "examples/basic.ts" },
+    { "module": "api-keys", "repo": "ShipStack-AI/api-keys", "localDir": "api-keys", "path": "examples/basic.ts" }
   ]
 }

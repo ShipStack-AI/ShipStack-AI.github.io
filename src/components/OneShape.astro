@@ -51,7 +51,8 @@ runRateLimitStoreContract('redis', () => redisStore({ client }));
 runRateLimitStoreContract('my store', () => myStore());
 
 // Same idea in every part: runAuthStoreContract, runRbacStoreContract, runJobsAdapterContract,
-// runStorageAdapterContract, runEmailAdapterContract, runWebhooksStoreContract, runBillingStoreContract`,
+// runStorageAdapterContract, runEmailAdapterContract, runWebhooksStoreContract, runBillingStoreContract,
+// runAuditLogStoreContract, runApiKeyStoreContract`,
   },
 ];
 ---

@@ -8,10 +8,10 @@ const featured = modules.find((m) => m.slug === 'rate-limit') ?? modules[0]!;
 const install = `pnpm add ${featured.pkg}`;
 // From the phase-0 contract: types each part consumes, duplicated on purpose instead of a shared package.
 const pins: [string, string][] = [
-  ['Principal', 'auth → rbac'],
-  ['RateLimiterLike', 'rate-limit → auth'],
+  ['Principal', 'auth, api-keys → rbac'],
+  ['RateLimiterLike', 'rate-limit → auth, api-keys'],
   ['QueueLike', 'jobs → notifications, webhooks'],
-  ['EventSink', 'every part → your app'],
+  ['EventSink', 'every part → audit-log, your app'],
 ];
 const rows: [string, string][] = [
   ['Parts in catalog', `${modules.length}`],
@@ -54,8 +54,8 @@ const rows: [string, string][] = [
         <button class="copy" type="button" data-copy={install} aria-label="Copy install command">Copy</button>
       </div>
       <p class="install__note mono">
-        Not on npm yet. The first publish happens at 0.1.0; until then, install from the
-        <a href={`${GITHUB_ORG}/${featured.repo}`}>{featured.name} repo</a>.
+        Not on npm yet, so this command fails until the first release at 0.1.0.
+        {!featured.sourcePublic && 'The module repositories are not public yet.'}
       </p>
 
       <div class="hero__cta">

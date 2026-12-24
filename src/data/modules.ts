@@ -2,6 +2,8 @@
 // Snippets come from src/data/snippets/<module>.json, written by `pnpm sync:snippets`
 // (the real examples/basic.ts of each repo, pinned to the commit it was read at).
 // Facts in `spec` and `deferred` are taken from each module's README at that commit.
+import apiKeys from './snippets/api-keys.json';
+import auditLog from './snippets/audit-log.json';
 import auth from './snippets/auth.json';
 import billing from './snippets/billing.json';
 import fileStorage from './snippets/file-storage.json';
@@ -28,8 +30,6 @@ export interface Module {
   part: string;
   name: string;
   pkg: string;
-  /** Final repo name under ShipStack-AI. Pending renames redirect on GitHub. */
-  repo: string;
   purpose: string;
   referenceAdapter: string;
   adapters: string[];
@@ -41,6 +41,10 @@ export interface Module {
   snapshot: Snapshot;
   /** 1-based inclusive line range of basic.ts shown on the card. */
   excerpt: [number, number];
+  /** Whether visitors can open the repository. Unset means private: nothing on the site links to it. */
+  sourcePublic?: boolean;
+  /** Path of a page with more than the datasheet, without the base path. */
+  page?: { path: string; label: string };
   /** Optional note shown under the code, e.g. for demo-only helpers. */
   note?: string;
 }
@@ -51,7 +55,6 @@ export const modules: Module[] = [
     part: 'SS-01',
     name: 'auth',
     pkg: '@shipstack-ai/auth',
-    repo: 'auth',
     purpose: 'Email and password, opaque database sessions, verification and reset. Deliberately small: not a Clerk or Better Auth replacement.',
     referenceAdapter: 'Postgres store',
     adapters: ['memory', 'postgres', 'argon2 hasher'],
@@ -73,7 +76,6 @@ export const modules: Module[] = [
     part: 'SS-02',
     name: 'rbac',
     pkg: '@shipstack-ai/rbac',
-    repo: 'rbac',
     purpose: 'Roles and permissions in code, assignments in your database. Inheritance, wildcards, tenants.',
     referenceAdapter: 'Postgres store',
     adapters: ['memory', 'postgres'],
@@ -94,7 +96,6 @@ export const modules: Module[] = [
     part: 'SS-03',
     name: 'rate-limit',
     pkg: '@shipstack-ai/rate-limit',
-    repo: 'rate-limit',
     purpose: 'Sliding-window and token-bucket limits with standard RateLimit headers. Fails closed.',
     referenceAdapter: 'Redis store (atomic Lua)',
     adapters: ['memory', 'redis'],
@@ -115,7 +116,6 @@ export const modules: Module[] = [
     part: 'SS-04',
     name: 'notifications',
     pkg: '@shipstack-ai/notifications',
-    repo: 'notifications',
     purpose: 'Transactional email from plain TypeScript templates. Escaped, idempotent, inline or queued.',
     referenceAdapter: 'SMTP (nodemailer)',
     adapters: ['memory', 'console', 'smtp'],
@@ -136,7 +136,6 @@ export const modules: Module[] = [
     part: 'SS-05',
     name: 'jobs',
     pkg: '@shipstack-ai/jobs',
-    repo: 'jobs',
     purpose: 'Background jobs with retries, idempotency keys, delays and cron, on the Postgres you already run.',
     referenceAdapter: 'Postgres (pg-boss)',
     adapters: ['memory', 'postgres'],
@@ -157,7 +156,6 @@ export const modules: Module[] = [
     part: 'SS-06',
     name: 'file-storage',
     pkg: '@shipstack-ai/file-storage',
-    repo: 'file-storage',
     purpose: 'Put, get, list and signed URLs over S3, R2, B2 or MinIO, with strict key validation.',
     referenceAdapter: 'S3-compatible',
     adapters: ['memory', 's3'],
@@ -178,7 +176,6 @@ export const modules: Module[] = [
     part: 'SS-07',
     name: 'webhooks',
     pkg: '@shipstack-ai/webhooks',
-    repo: 'webhooks',
     purpose: 'Outbound webhooks on the Standard Webhooks spec, with retries, verify() and an SSRF guard.',
     referenceAdapter: 'Postgres store',
     adapters: ['memory', 'postgres'],
@@ -200,7 +197,6 @@ export const modules: Module[] = [
     part: 'SS-08',
     name: 'billing',
     pkg: '@shipstack-ai/billing',
-    repo: 'billing',
     purpose: 'Stripe subscriptions: plans in code, verified idempotent webhooks, entitlements from your database.',
     referenceAdapter: 'Stripe',
     adapters: ['fake', 'stripe', 'memory', 'postgres'],
@@ -210,11 +206,69 @@ export const modules: Module[] = [
       ['Plans', 'defined in code'],
       ['Webhooks', 'verified, idempotent by event id'],
       ['Ordering', 'out-of-order safe'],
-      ['Peer (optional)', 'stripe ^22 || ^23'],
+      ['Peer (optional)', 'stripe ^23'],
     ],
     deferred: ['metered billing', 'Paddle / Lemon Squeezy / Polar', 'tax', 'coupons', 'invoices UI'],
     snapshot: billing,
     excerpt: [5, 18],
+  },
+  {
+    slug: 'audit-log',
+    part: 'SS-09',
+    name: 'audit-log',
+    pkg: '@shipstack-ai/audit-log',
+    purpose: 'Who did what, in your own Postgres. Entries are hash-chained per tenant, so a changed row can be found.',
+    referenceAdapter: 'Postgres store',
+    adapters: ['memory', 'postgres'],
+    status: 'built',
+    published: false,
+    page: { path: '/audit-log/', label: 'Tamper demo' },
+    spec: [
+      ['Chain', 'SHA-256, or HMAC with your key'],
+      ['Sink', 'onEvent of any part'],
+      ['Redaction', 'before hashing and storage'],
+      ['Retention', 'purge() keeps the rest verifiable'],
+      ['Export', 'JSON Lines'],
+    ],
+    deferred: [
+      'UI',
+      'erasing single entries',
+      'automatic anchoring',
+      'adding a key to a plain chain',
+      'full-text search over data',
+      'third-party signatures',
+      'table partitioning',
+    ],
+    snapshot: auditLog,
+    excerpt: [1, 17],
+  },
+  {
+    slug: 'api-keys',
+    part: 'SS-10',
+    name: 'api-keys',
+    pkg: '@shipstack-ai/api-keys',
+    purpose: 'API keys for your own customers: scoped, rotated with an overlap, shown once and stored as hashes.',
+    referenceAdapter: 'Postgres store',
+    adapters: ['memory', 'postgres'],
+    status: 'built',
+    published: false,
+    spec: [
+      ['Secret', '256 random bits, SHA-256 at rest'],
+      ['Scopes', 'rbac syntax, never beyond the creator'],
+      ['Rotation', '24h overlap by default'],
+      ['Store down', 'throws (fails closed)'],
+    ],
+    deferred: [
+      'editing name or scopes',
+      'IP allow lists',
+      'usage quotas and analytics',
+      'pepper rotation',
+      'secret-scanning partner registration',
+      'cleanup job',
+      'management UI',
+    ],
+    snapshot: apiKeys,
+    excerpt: [1, 17],
   },
 ];
 
@@ -226,8 +280,8 @@ export const STATUS_LABEL: Record<Status, string> = {
 export const builtCount = modules.filter((m) => m.status === 'built').length;
 
 export const GITHUB_ORG = 'https://github.com/ShipStack-AI';
-export const repoUrl = (m: Module) => `${GITHUB_ORG}/${m.repo}`;
-export const commitUrl = (m: Module) => `${GITHUB_ORG}/${m.repo}/blob/${m.snapshot.ref}/${m.snapshot.path}`;
+export const repoUrl = (m: Module) => `https://github.com/${m.snapshot.repo}`;
+export const commitUrl = (m: Module) => `${repoUrl(m)}/blob/${m.snapshot.ref}/${m.snapshot.path}`;
 export const npmUrl = (m: Module) => `https://www.npmjs.com/package/${m.pkg}`;
 export const shortRef = (m: Module) => m.snapshot.ref.slice(0, 7);
 

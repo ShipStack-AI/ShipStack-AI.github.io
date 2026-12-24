@@ -1,0 +1,14 @@
+{
+  "module": "api-keys",
+  "package": "@shipstack-ai/api-keys",
+  "repo": "ShipStack-AI/api-keys",
+  "path": "examples/basic.ts",
+  "ref": "9afcd02b57904819ea62ce9b57376d8f24bdf705",
+  "imports": {
+    "../src/index.js": "@shipstack-ai/api-keys",
+    "../src/stores/memory.js": "@shipstack-ai/api-keys/memory",
+    "../src/stores/postgres.js": "@shipstack-ai/api-keys/postgres",
+    "../src/testing/contract.js": "@shipstack-ai/api-keys/testing"
+  },
+  "code": "import { createApiKeys, hasScope } from '../src/index.js';\nimport { memoryStore } from '../src/stores/memory.js';\n\nconst apiKeys = createApiKeys({\n  store: memoryStore(),\n  prefix: 'acme',\n  environment: 'live',\n  onEvent: (e) => console.log('event:', e.type, e.subject?.id, e.data),\n});\n\nconst actor = { id: 'user_1', type: 'user' as const, permissions: ['invoice:*'] };\nconst { key, apiKey } = await apiKeys.create({\n  tenantId: 'tenant_1',\n  name: 'CI server',\n  scopes: ['invoice:read'],\n  actor,\n});\nconsole.log('show once:', key.reveal());\nconsole.log('in logs:', JSON.stringify({ key, start: apiKey.start }));\n\nconst request = new Request('https://api.example.com/invoices', {\n  headers: { authorization: `Bearer ${key.reveal()}` },\n});\nconst result = await apiKeys.verifyRequest(request);\nif (result.valid) {\n  console.log('read:', hasScope(result.apiKey.scopes, 'invoice:read')); // true\n  console.log('delete:', hasScope(result.apiKey.scopes, 'invoice:delete')); // false\n}\n\n// Both secrets work for an hour, then only the new one.\nconst rotated = await apiKeys.rotate(apiKey.id, { tenantId: 'tenant_1', actor, overlap: '1h' });\nconsole.log('old:', (await apiKeys.verify(key.reveal())).valid); // true\nconsole.log('new:', (await apiKeys.verify(rotated.key.reveal())).valid); // true\n\nawait apiKeys.revoke(apiKey.id, { tenantId: 'tenant_1', actor });\nconsole.log('revoked:', await apiKeys.verify(rotated.key.reveal())); // { valid: false, ... }\n"
+}

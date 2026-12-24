@@ -1,0 +1,588 @@
+{
+  "$comment": "Written by scripts/record-webhooks-demo.mjs. Do not edit: every value is what the modules did.",
+  "package": "@shipstack-ai/webhooks",
+  "ref": "a36e401ebe20850b761c45c85ffa54236c642b97",
+  "jobsRef": "b1a3d2c0837ad28ef64ca9c15626dbc2291df461",
+  "message": {
+    "type": "invoice.paid",
+    "data": {
+      "invoiceId": "inv_81",
+      "amount": 4800
+    }
+  },
+  "runs": [
+    {
+      "id": "localhost",
+      "url": "https://localhost/hooks",
+      "register": {
+        "ok": false,
+        "code": "webhooks/ssrf_blocked",
+        "message": "destination host name is internal"
+      },
+      "dns": [],
+      "attempts": [],
+      "internet": [],
+      "inside": [],
+      "plain": {
+        "status": 200,
+        "dns": [],
+        "internet": [],
+        "inside": [
+          {
+            "address": "127.0.0.1",
+            "method": "POST",
+            "path": "/hooks",
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "id": "metadata",
+      "url": "https://169.254.169.254/latest/meta-data/",
+      "register": {
+        "ok": false,
+        "code": "webhooks/ssrf_blocked",
+        "message": "destination is a private, loopback, link-local or reserved IP"
+      },
+      "dns": [],
+      "attempts": [],
+      "internet": [],
+      "inside": [],
+      "plain": {
+        "status": 200,
+        "dns": [],
+        "internet": [],
+        "inside": [
+          {
+            "address": "169.254.169.254",
+            "method": "POST",
+            "path": "/latest/meta-data/",
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "id": "inside",
+      "url": "https://inside.customer.example/hooks",
+      "register": {
+        "ok": true
+      },
+      "dns": [
+        "10.0.0.5"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "blocked",
+          "error": "webhooks/ssrf_blocked: destination resolves to a private, loopback, link-local or reserved IP"
+        }
+      ],
+      "internet": [],
+      "inside": [],
+      "plain": {
+        "status": 200,
+        "dns": [
+          "10.0.0.5"
+        ],
+        "internet": [],
+        "inside": [
+          {
+            "address": "10.0.0.5",
+            "method": "POST",
+            "path": "/hooks",
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "id": "flip",
+      "url": "https://flip.customer.example/hooks",
+      "register": {
+        "ok": true
+      },
+      "dns": [
+        "93.184.216.34"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "success",
+          "responseStatus": 200,
+          "responseBody": "ok"
+        }
+      ],
+      "internet": [
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 200
+        }
+      ],
+      "inside": [],
+      "next": {
+        "dns": [
+          "10.0.0.5"
+        ],
+        "attempts": [
+          {
+            "attempt": 1,
+            "status": "blocked",
+            "error": "webhooks/ssrf_blocked: destination resolves to a private, loopback, link-local or reserved IP"
+          }
+        ],
+        "internet": [],
+        "inside": []
+      },
+      "plain": {
+        "status": 200,
+        "dns": [
+          "93.184.216.34",
+          "10.0.0.5"
+        ],
+        "internet": [],
+        "inside": [
+          {
+            "address": "10.0.0.5",
+            "method": "POST",
+            "path": "/hooks",
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "id": "redirect",
+      "url": "https://hooks.customer.example/hooks",
+      "register": {
+        "ok": true
+      },
+      "dns": [
+        "93.184.216.34",
+        "93.184.216.34",
+        "93.184.216.34",
+        "93.184.216.34",
+        "93.184.216.34"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "failed",
+          "responseStatus": 302,
+          "error": "redirect not followed",
+          "retryInMs": 5000
+        },
+        {
+          "attempt": 2,
+          "status": "failed",
+          "responseStatus": 302,
+          "error": "redirect not followed",
+          "retryInMs": 300000
+        },
+        {
+          "attempt": 3,
+          "status": "failed",
+          "responseStatus": 302,
+          "error": "redirect not followed",
+          "retryInMs": 1800000
+        },
+        {
+          "attempt": 4,
+          "status": "failed",
+          "responseStatus": 302,
+          "error": "redirect not followed",
+          "retryInMs": 7200000
+        },
+        {
+          "attempt": 5,
+          "status": "failed",
+          "responseStatus": 302,
+          "error": "redirect not followed"
+        }
+      ],
+      "internet": [
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 302
+        },
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 302
+        },
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 302
+        },
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 302
+        },
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 302
+        }
+      ],
+      "inside": [],
+      "plain": {
+        "status": 200,
+        "dns": [
+          "93.184.216.34"
+        ],
+        "internet": [
+          {
+            "address": "93.184.216.34",
+            "method": "POST",
+            "path": "/hooks",
+            "status": 302
+          }
+        ],
+        "inside": [
+          {
+            "address": "10.0.0.5",
+            "method": "GET",
+            "path": "/admin",
+            "status": 200
+          }
+        ]
+      }
+    },
+    {
+      "id": "failing",
+      "url": "https://hooks.customer.example/hooks",
+      "register": {
+        "ok": true
+      },
+      "dns": [
+        "93.184.216.34",
+        "93.184.216.34",
+        "93.184.216.34"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "failed",
+          "responseStatus": 503,
+          "responseBody": "maintenance",
+          "retryInMs": 5000
+        },
+        {
+          "attempt": 2,
+          "status": "failed",
+          "responseStatus": 503,
+          "responseBody": "maintenance",
+          "retryInMs": 300000
+        },
+        {
+          "attempt": 3,
+          "status": "success",
+          "responseStatus": 200,
+          "responseBody": "ok"
+        }
+      ],
+      "internet": [
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 503
+        },
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 503
+        },
+        {
+          "address": "93.184.216.34",
+          "method": "POST",
+          "path": "/hooks",
+          "status": 200
+        }
+      ],
+      "inside": [],
+      "plain": {
+        "status": 503,
+        "dns": [],
+        "internet": [
+          {
+            "address": "93.184.216.34",
+            "method": "POST",
+            "path": "/hooks",
+            "status": 503
+          }
+        ],
+        "inside": []
+      }
+    },
+    {
+      "id": "gateway",
+      "url": "https://gateway.yourapp.example/admin",
+      "register": {
+        "ok": true
+      },
+      "dns": [
+        "93.184.216.35"
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "success",
+          "responseStatus": 200,
+          "responseBody": "{\"service\":\"admin\",\"users\":[\"ana\",\"sam\"]}"
+        }
+      ],
+      "internet": [
+        {
+          "address": "93.184.216.35",
+          "method": "POST",
+          "path": "/admin",
+          "status": 200
+        }
+      ],
+      "inside": [
+        {
+          "address": "10.0.0.5",
+          "method": "POST",
+          "path": "/admin",
+          "status": 200
+        }
+      ],
+      "plain": {
+        "status": 200,
+        "dns": [
+          "93.184.216.35"
+        ],
+        "internet": [
+          {
+            "address": "93.184.216.35",
+            "method": "POST",
+            "path": "/admin",
+            "status": 200
+          }
+        ],
+        "inside": [
+          {
+            "address": "10.0.0.5",
+            "method": "POST",
+            "path": "/admin",
+            "status": 200
+          }
+        ]
+      }
+    }
+  ],
+  "spellings": [
+    {
+      "url": "http://169.254.169.254/latest/meta-data/",
+      "code": "webhooks/invalid_url",
+      "message": "http: URLs are not allowed (https only); set allowHttp for local development"
+    },
+    {
+      "url": "https://2130706433/",
+      "code": "webhooks/ssrf_blocked",
+      "message": "destination is a private, loopback, link-local or reserved IP"
+    },
+    {
+      "url": "https://0x7f000001/",
+      "code": "webhooks/ssrf_blocked",
+      "message": "destination is a private, loopback, link-local or reserved IP"
+    },
+    {
+      "url": "https://0177.0.0.1/",
+      "code": "webhooks/ssrf_blocked",
+      "message": "destination is a private, loopback, link-local or reserved IP"
+    },
+    {
+      "url": "https://127.1/",
+      "code": "webhooks/ssrf_blocked",
+      "message": "destination is a private, loopback, link-local or reserved IP"
+    },
+    {
+      "url": "https://[::ffff:7f00:1]/",
+      "code": "webhooks/ssrf_blocked",
+      "message": "destination is a private, loopback, link-local or reserved IP"
+    },
+    {
+      "url": "https://metadata.google.internal/",
+      "code": "webhooks/ssrf_blocked",
+      "message": "destination host name is internal"
+    },
+    {
+      "url": "https://user:pw@hooks.customer.example/",
+      "code": "webhooks/invalid_url",
+      "message": "url must not contain credentials"
+    }
+  ],
+  "schedule": {
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "failed",
+        "responseStatus": 503,
+        "responseBody": "maintenance",
+        "retryInMs": 5000
+      },
+      {
+        "attempt": 2,
+        "status": "failed",
+        "responseStatus": 503,
+        "responseBody": "maintenance",
+        "retryInMs": 300000
+      },
+      {
+        "attempt": 3,
+        "status": "failed",
+        "responseStatus": 503,
+        "responseBody": "maintenance",
+        "retryInMs": 1800000
+      },
+      {
+        "attempt": 4,
+        "status": "failed",
+        "responseStatus": 503,
+        "responseBody": "maintenance",
+        "retryInMs": 7200000
+      },
+      {
+        "attempt": 5,
+        "status": "failed",
+        "responseStatus": 503,
+        "responseBody": "maintenance"
+      }
+    ],
+    "totalMs": 9305000
+  },
+  "signing": {
+    "headers": {
+      "webhook-id": "msg_1",
+      "webhook-timestamp": "1798102800",
+      "webhook-signature": "v1,u1t3I22JDBbqYnNZ+9Q1smZmVK/L+7XDgTLK8O98B1k="
+    },
+    "body": "{\"type\":\"invoice.paid\",\"timestamp\":\"2026-12-24T09:00:00.000Z\",\"data\":{\"invoiceId\":\"inv_81\",\"amount\":4800}}",
+    "checks": {
+      "genuine": {
+        "ok": true,
+        "id": "msg_1",
+        "payload": {
+          "type": "invoice.paid",
+          "timestamp": "2026-12-24T09:00:00.000Z",
+          "data": {
+            "invoiceId": "inv_81",
+            "amount": 4800
+          }
+        }
+      },
+      "edited": {
+        "ok": false,
+        "code": "webhooks/invalid_signature",
+        "message": "no matching signature"
+      },
+      "late": {
+        "ok": false,
+        "code": "webhooks/invalid_signature",
+        "message": "timestamp outside tolerance"
+      },
+      "replayed": {
+        "ok": true,
+        "id": "msg_1",
+        "payload": {
+          "type": "invoice.paid",
+          "timestamp": "2026-12-24T09:00:00.000Z",
+          "data": {
+            "invoiceId": "inv_81",
+            "amount": 4800
+          }
+        }
+      },
+      "otherSecret": {
+        "ok": false,
+        "code": "webhooks/invalid_signature",
+        "message": "no matching signature"
+      }
+    },
+    "reference": true
+  },
+  "rotation": [
+    {
+      "step": "before",
+      "received": [
+        {
+          "id": "msg_1",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "step": "overlap",
+      "received": [
+        {
+          "id": "msg_2",
+          "ok": true
+        },
+        {
+          "id": "msg_2",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "step": "after",
+      "received": [
+        {
+          "id": "msg_3",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "step": "waiting",
+      "results": [
+        "success",
+        "skipped"
+      ]
+    }
+  ],
+  "viaJobs": {
+    "path": "examples/webhooks/start-webhooks.ts",
+    "code": "import { createJobs } from '@shipstack-ai/jobs';\nimport { postgresAdapter } from '@shipstack-ai/jobs/postgres';\nimport { createWebhooks } from '@shipstack-ai/webhooks';\nimport { postgresStore } from '@shipstack-ai/webhooks/postgres';\nimport type { Pool } from 'pg';\nimport type { PgBoss } from 'pg-boss';\n\nexport async function startWebhooks(pool: Pool, boss: PgBoss) {\n  const jobs = createJobs({ adapter: postgresAdapter({ boss }) });\n  const store = postgresStore({ client: pool });\n  const webhooks = createWebhooks({ store, queue: jobs });\n\n  // Without this worker, messages are stored but never delivered.\n  await jobs.worker('webhooks.deliver', webhooks.deliver);\n  return { jobs, webhooks };\n}\n",
+    "send": [
+      "queued"
+    ],
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "failed",
+        "responseStatus": 503
+      },
+      {
+        "attempt": 2,
+        "status": "success",
+        "responseStatus": 200
+      }
+    ],
+    "sameId": true,
+    "freshSignature": true
+  },
+  "receiving": {
+    "path": "examples/webhooks/receive.ts",
+    "code": "import { verify } from '@shipstack-ai/webhooks';\n\ntype Save = (id: string, payload: unknown) => Promise<boolean>;\n\nexport async function receive(request: Request, secrets: string[], saveOnce: Save) {\n  // Pass the request on unread: the signature covers the exact bytes of the body.\n  // Throws webhooks/invalid_signature if no secret matches or the message is too old.\n  const { id, payload } = await verify(request, secrets);\n\n  // The same message can arrive twice, with the same id. Store the id with a unique key.\n  const isNew = await saveOnce(id, payload);\n  return isNew ? 'accepted' : 'seen before';\n}\n",
+    "results": [
+      "accepted",
+      "seen before",
+      "webhooks/invalid_signature"
+    ]
+  }
+}

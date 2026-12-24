@@ -92,7 +92,7 @@ ${m.purpose}
 
 ${facts.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
 
-Runnable example, \`${m.snapshot.path}\` at ${shortRef(m)}. It favours in-memory adapters and demo settings; do not copy those to production.${m.note ? ` ${m.note}` : ''}
+Runnable example, \`${m.snapshot.path}\` at ${shortRef(m)}. It favours in-memory adapters and demo settings; do not copy those to production.${m.note ? ` ${m.note}` : ''}${/from '\.\//.test(m.snapshot.code) ? ' Imports that start with `./` are files in the repository, not part of the package.' : ''}
 
 \`\`\`ts
 ${code(m)}
@@ -124,7 +124,7 @@ ${rows.join('\n')}
 - One factory per module (\`createRbac\`, \`createJobs\`) that takes one options object and returns a plain object. Options are checked immediately; \`ConfigError.issues\` lists every problem.
 - Adapters and stores come from subpaths, never from the package root. The memory ones lose everything on restart and are not shared between processes: use them for tests and development.
 - Nothing reads \`process.env\` by itself. \`<module>ConfigFromEnv(process.env)\` returns settings; you still build the adapter.
-- Packages with a Postgres store ship SQL in \`migrations/\`. Run every file in order, in your own migration tool, before the first call. The \`client\` is anything with \`query(text, params)\`, such as a \`pg.Pool\`. The exception is \`jobs\`: pg-boss creates its own tables.
+- Packages with a Postgres store ship SQL in \`migrations/\`. Run every file in order, in your own migration tool, before the first call. The \`client\` is anything with \`query(text, params)\`, such as a \`pg.Pool\`. Check that the connection URL is set, or \`pg\` silently tries localhost, and add \`pool.on('error', ...)\`, or a dropped idle connection ends the process. The exception is \`jobs\`: pg-boss creates its own tables.
 - Errors have a stable \`code\` (\`rbac/forbidden\`), an HTTP \`status\` and \`retryable\`. Test them with \`isShipStackError(e)\`, not \`instanceof\`. Branch on \`code\`, never on the message, and do not send messages of 5xx errors to clients.
 - A failing store or provider throws. Treat a throw from a permission, key or rate limit check as "not allowed".
 - Take user ids and \`tenantId\` from a verified session or key, never from the request body, query or headers.

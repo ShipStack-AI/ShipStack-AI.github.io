@@ -141,9 +141,9 @@ Modules do not import each other. They fit together through a few plain shapes:
 
 - \`onEvent\`: every factory accepts \`onEvent: (event) => void | Promise<void>\` and calls it after a state change with \`{ type, id, occurredAt, actor?, subject?, tenantId?, data }\`. Modules log and swallow its errors, so a failed sink never fails the command and a lost event is only visible if the sink reports it.
 - \`tenantId\`: an optional label on most calls that ends up on the event. In rate-limit, file-storage, jobs, notifications and billing it does not isolate anything: put the tenant into keys, paths and idempotency keys yourself. In rbac it scopes the check. In webhooks it scopes \`send()\` and \`listEndpoints()\`, but calls by id (\`getEndpoint\`, \`updateEndpoint\`, \`deleteEndpoint\`, \`listAttempts\`) check no tenant: load the endpoint and compare its \`tenantId\` first. Where a call requires \`tenantId\`, it always scopes.
-- \`queue\`: notifications and webhooks take any \`{ enqueue(name, payload, opts) }\`, which a jobs instance is. Then register \`jobs.worker('notifications.deliver', notifications.deliver)\` and \`jobs.worker('webhooks.deliver', webhooks.deliver)\`; without the worker nothing is delivered.
+- \`queue\`: notifications and webhooks take any \`{ enqueue(name, payload, opts) }\`, which a jobs instance is. Then register \`jobs.worker('notifications.deliver', notifications.deliver)\` and \`jobs.worker('webhooks.deliver', webhooks.deliver)\`; without the worker nothing is delivered. If queueing fails, webhooks \`send()\` throws and the deliveries stay pending: send the same \`id\` again, or run \`webhooks.requeueStranded()\` on a schedule.
 - \`rateLimiter\`: takes any \`{ limit(key) }\`, which a rate-limit instance is.
-- \`Principal\`: \`{ id, roles?, tenantId? }\`, which rbac accepts and an auth session user is.
+- \`Principal\`: \`{ id, roles?, tenantId? }\`, which rbac accepts and an auth session user is. An API key can be one too, but prefer its scopes and do not assign roles to key ids: whoever may rotate a key also gets its roles. If you need roles on a key, require the scope as well as the role on every route.
 
 ## Quickstart
 

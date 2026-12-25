@@ -107,7 +107,7 @@ const limits = [
   ['Secrets are stored as plain text.', 'Signing needs them. Protect the table, or encrypt the column yourself.'],
   ['Calls by id do not check the tenant.', 'getEndpoint, updateEndpoint, deleteEndpoint and listAttempts take any id. Load the endpoint and compare its tenant first.'],
   ['Without a queue, send() waits for the retries.', `That can take ${total} and ends with the process. Use a queue in production.`],
-  ['A failed enqueue is not repaired by sending again.', 'The message is already stored, so the same id counts as a duplicate and nothing is queued. Keep the id and queue each missing delivery, as shown under Retries.'],
+  ['If queueing fails, send() throws and does not try again by itself.', 'The deliveries stay stored as pending. Send the same id again, or run requeueStranded() on a schedule: it also finds deliveries from a process that died.'],
   ['Order is not guaranteed.', 'Messages can arrive out of order or twice. Receivers have to skip ids they know.'],
   ['There is no interface.', 'No portal, no replay button, no automatic switch-off for dead endpoints and no rate limit per endpoint.'],
 ];

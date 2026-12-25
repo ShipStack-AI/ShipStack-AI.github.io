@@ -287,6 +287,17 @@ test('an unknown price falls back to the free limit; writes are capped', async (
   }
   assert.notEqual(last, 201);
 
+  // The other writes have the same limit, whatever they answer before it is reached.
+  for (const [path, input] of [
+    ['members', { email: 'nobody@example.com', role: 'member' }],
+    ['billing/checkout', {}],
+  ] as const) {
+    const answers = await Promise.all(
+      Array.from({ length: 25 }, () => call(`${at}/${path}`, { body: input, cookie })),
+    );
+    assert.ok(answers.some((r) => r.status === 429), `${path} has no limit`);
+  }
+
   const teams = await Promise.all(
     Array.from({ length: 6 }, () => call('/teams', { body: { name: 'More' }, cookie })),
   );

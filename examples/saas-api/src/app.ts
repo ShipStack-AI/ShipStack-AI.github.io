@@ -161,7 +161,7 @@ export function createApp(config: Config, pool: pg.Pool, m: Modules) {
     return c.json({ id, name }, 201);
   });
 
-  api.post('/teams/:teamId/members', can('members:manage'), async (c) => {
+  api.post('/teams/:teamId/members', can('members:manage'), perUser('members'), async (c) => {
     const input = await body(c);
     const email = text(input, 'email').toLowerCase();
     const role = text(input, 'role');
@@ -240,7 +240,8 @@ export function createApp(config: Config, pool: pg.Pool, m: Modules) {
     c.json(await m.billing.getEntitlements(c.req.param('teamId'))),
   );
 
-  api.post('/teams/:teamId/billing/checkout', can('billing:manage'), async (c) => {
+  const canBuy = [can('billing:manage'), perUser('checkout')] as const;
+  api.post('/teams/:teamId/billing/checkout', ...canBuy, async (c) => {
     const teamId = c.req.param('teamId');
     const session = await m.billing.createCheckoutSession(teamId, {
       planId: 'pro',

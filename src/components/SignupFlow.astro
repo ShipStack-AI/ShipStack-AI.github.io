@@ -1,0 +1,406 @@
+---
+// One sign-up, followed through five parts of the kit. The order is that of the code: auth asks the limiter, stores
+// the user, hands over the email, and then emits its event.
+import { modules } from '../data/modules';
+import SectionHead from './SectionHead.astro';
+
+interface Props {
+  no: string;
+}
+const { no } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const part = (slug: string) => modules.find((m) => m.slug === slug)!.part;
+
+const steps = [
+  { nodes: ['user', 'auth'], title: 'Somebody signs up', body: 'auth gets an email address, and no password yet.' },
+  { nodes: ['auth', 'rate-limit'], title: 'Is it one attempt too many?', body: 'auth asks rate-limit. If the answer is yes, it stops here.' },
+  { nodes: ['auth', 'notifications', 'jobs'], title: 'An email is on its way', body: 'notifications writes it as a job, so nobody waits for the mail server.' },
+  { nodes: ['auth', 'audit-log'], title: 'It goes on record', body: 'auth sends an event, and audit-log stores it.' },
+  { nodes: ['jobs', 'email'], title: 'The email goes out', body: 'jobs runs the delivery. If it fails, jobs tries again.' },
+  { nodes: ['email', 'user'], title: 'The link comes back', body: 'Whoever can read that mailbox opens the link and chooses the password.' },
+];
+
+type Box = [x: number, y: number];
+const drawings = [
+  {
+    size: 'wide', vb: '0 0 1184 452', w: 200, h: 92, fs: 25,
+    at: { user: [16, 168], auth: [328, 168], 'rate-limit': [328, 16], notifications: [656, 168], jobs: [968, 168], 'audit-log': [328, 320], email: [968, 320] } as Record<string, Box>,
+    wires: [['M216,214 H328'], ['M428,168 V108'], ['M528,214 H656', 'M856,214 H968'], ['M428,260 V320'], ['M1068,260 V320'], ['M1068,412 V436 H116 V260']],
+    labels: [[592, 214, 'sendEmail'], [912, 214, 'queue'], [428, 290, 'auth.user.signed_up'], [760, 436, 'link']] as [number, number, string][],
+    labelStep: [2, 2, 3, 5],
+  },
+  {
+    size: 'narrow', vb: '0 0 372 444', w: 156, h: 76, fs: 20,
+    at: { user: [4, 4], auth: [4, 124], 'rate-limit': [196, 124], notifications: [4, 244], 'audit-log': [196, 244], jobs: [4, 364], email: [196, 364] } as Record<string, Box>,
+    wires: [['M82,80 V124'], ['M160,152 H196'], ['M82,200 V244', 'M82,320 V364'], ['M160,182 H178 V282 H196'], ['M160,402 H196'], ['M352,402 H364 V42 H160']],
+    labels: [] as [number, number, string][],
+    labelStep: [] as number[],
+  },
+];
+const names: Record<string, [kicker: string, name: string]> = {
+  user: ['PERSON', 'New user'],
+  email: ['MAILBOX', 'Email'],
+};
+for (const s of ['auth', 'rate-limit', 'notifications', 'jobs', 'audit-log']) names[s] = [part(s), s];
+const stepsOf = (node: string) => steps.flatMap((s, i) => (s.nodes.includes(node) ? [i] : [])).join(' ');
+---
+
+<section class="section" id="flow" aria-labelledby="flow-title">
+  <div class="wrap">
+    <SectionHead no={no} kicker="How it moves" title="One new account, five parts." id="flow-title">
+      This is what happens in the kit when somebody signs up and these five parts are connected. Each part does
+      one job and passes the work on.
+    </SectionHead>
+
+    <div class="flow">
+      <div class="flow__sheet">
+        {drawings.map((d) => (
+          <svg class={`flow__svg flow__svg--${d.size}`} viewBox={d.vb} role="img" aria-label="Drawing of a sign-up moving through five parts. The numbered list says the same in words.">
+            {d.wires.map((ds, i) => (
+              <g class:list={['wire', { 'wire--event': i === 3 }]} data-in={i}>
+                {ds.map((p, k) => (
+                  <>
+                    <path class="wire__base" d={p} />
+                    <path class="wire__ink" d={p} pathLength="1" style={`--k:${k}`} />
+                    <path class="wire__pulse" d={p} pathLength="1" style={`--k:${k}`} />
+                  </>
+                ))}
+              </g>
+            ))}
+            {d.labels.map(([x, y, t], i) => (
+              <g class:list={['tag', { 'tag--event': d.labelStep[i] === 3 }]} data-in={d.labelStep[i]}>
+                <rect x={x - (t.length * 7.8) / 2 - 8} y={y - 11} width={t.length * 7.8 + 16} height="22" />
+                <text x={x} y={y + 4.5} text-anchor="middle">{t}</text>
+              </g>
+            ))}
+            {Object.entries(d.at).map(([key, [x, y]]) => (
+              <g class:list={['node', { 'node--outside': key === 'user' || key === 'email' }]} data-in={stepsOf(key)}>
+                <rect class="node__body" x={x} y={y} width={d.w} height={d.h} />
+                <rect class="node__tab" x={x} y={y} width={d.w} height="6" />
+                <text class="node__no" x={x + 14} y={y + 27}>{names[key]![0]}</text>
+                <text class="node__name" x={x + 14} y={y + d.h - 20} font-size={d.fs}>{names[key]![1]}</text>
+              </g>
+            ))}
+          </svg>
+        ))}
+        <button class="flow__toggle btn" type="button" hidden>Pause</button>
+      </div>
+
+      <ol class="flow__steps" role="list">
+        {steps.map((s, i) => (
+          <li data-step={i}>
+            <button type="button">
+              <span class="flow__no mono" aria-hidden="true">{i + 1}</span>
+              <span><strong>{s.title}</strong><span class="flow__body">{s.body}</span></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+
+    <p class="flow__more">
+      The kit has ten parts. <a href={`${base}/kit/#wiring`}>See how all of them connect</a>.
+    </p>
+  </div>
+</section>
+
+<script>
+  const STEP_MS = 2400;
+  const root = document.querySelector<HTMLElement>('.flow');
+  if (root) {
+    const toggle = root.querySelector<HTMLButtonElement>('.flow__toggle')!;
+    const items = [...root.querySelectorAll<HTMLElement>('[data-step]')];
+    const drawn = [...root.querySelectorAll<SVGGElement>('[data-in]')].map((el) => ({
+      el,
+      at: el.dataset.in!.split(' ').map(Number),
+    }));
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let step = 0;
+    let playing = !reduce.matches;
+    let visible = false;
+    let timer: number | undefined;
+
+    const show = (n: number) => {
+      step = n;
+      for (const { el, at } of drawn) {
+        el.classList.toggle('is-on', at.includes(n));
+        el.classList.toggle('is-done', at.some((s) => s < n));
+      }
+      items.forEach((li, i) => {
+        li.classList.toggle('is-on', i === n);
+        const button = li.querySelector('button')!;
+        if (i === n) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+      });
+    };
+    const run = () => {
+      clearTimeout(timer);
+      toggle.textContent = playing ? 'Pause' : 'Play';
+      root.classList.toggle('is-playing', playing && visible);
+      if (playing && visible) {
+        timer = window.setTimeout(() => {
+          show((step + 1) % items.length);
+          run();
+        }, STEP_MS);
+      }
+    };
+
+    root.classList.add('is-live');
+    root.style.setProperty('--step', `${STEP_MS}ms`);
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      playing = !playing;
+      run();
+    });
+    items.forEach((li, i) =>
+      li.querySelector('button')!.addEventListener('click', () => {
+        playing = false;
+        show(i);
+        run();
+      }),
+    );
+    reduce.addEventListener('change', () => {
+      if (reduce.matches) playing = false;
+      run();
+    });
+    new IntersectionObserver(
+      ([e]) => {
+        if (e!.isIntersecting === visible) return;
+        visible = e!.isIntersecting;
+        if (visible && playing) show(step);
+        run();
+      },
+      { threshold: 0.25 },
+    ).observe(root);
+    show(0);
+    run();
+  }
+</script>
+
+<style>
+  .flow {
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+  }
+  .flow__sheet {
+    position: relative;
+    padding: var(--s4) var(--s3) var(--s3);
+    background: color-mix(in srgb, var(--paper) 70%, transparent);
+  }
+  .flow__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--font-mono);
+  }
+  .flow__svg--narrow {
+    display: none;
+  }
+  .flow__toggle {
+    position: absolute;
+    top: var(--s2);
+    right: var(--s2);
+    min-width: 96px;
+    justify-content: center;
+  }
+
+  .wire path {
+    fill: none;
+    stroke: var(--signal);
+    stroke-width: 3;
+  }
+  .wire .wire__base {
+    stroke: var(--line-strong);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 5;
+  }
+  .wire .wire__pulse {
+    stroke-width: 11;
+    stroke-dasharray: 0.12 1.2;
+    stroke-dashoffset: 0.13;
+  }
+  .wire--event .wire__ink,
+  .wire--event .wire__pulse {
+    stroke: var(--blue);
+  }
+  .tag rect {
+    fill: var(--paper);
+    stroke: var(--signal);
+  }
+  .tag--event rect {
+    stroke: var(--blue);
+  }
+  .tag text {
+    fill: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .node__body {
+    fill: var(--paper);
+    stroke: var(--ink);
+    stroke-width: 2;
+    transition: fill 250ms var(--ease);
+  }
+  .node--outside .node__body {
+    stroke-dasharray: 6 4;
+  }
+  .node__tab {
+    fill: var(--signal);
+  }
+  .node--outside .node__tab {
+    display: none;
+  }
+  .node__no {
+    fill: var(--ink-3);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .node__name {
+    fill: var(--ink);
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+
+  /* With script: a step at a time. Without it, everything above is simply drawn. */
+  .is-live .wire__ink {
+    stroke-dasharray: 1.01;
+    stroke-dashoffset: 1.01;
+  }
+  .is-live .is-done .wire__ink,
+  .is-live .is-on .wire__ink {
+    stroke-dashoffset: 0;
+  }
+  .is-live .tag:not(.is-on, .is-done) {
+    opacity: 0;
+  }
+  .is-live .tag {
+    transition: opacity 250ms var(--ease);
+  }
+  .is-live .node.is-on .node__body {
+    fill: var(--signal);
+  }
+  .is-live .node.is-on :is(.node__no, .node__name) {
+    fill: var(--on-signal);
+  }
+
+  .flow__steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1.5px solid var(--ink);
+  }
+  .flow__steps li {
+    position: relative;
+    border-top: 1px solid var(--line-strong);
+    border-left: 1px solid var(--line-strong);
+  }
+  .flow__steps li:nth-child(-n + 3) {
+    border-top: 0;
+  }
+  .flow__steps li:nth-child(3n + 1) {
+    border-left: 0;
+  }
+  .flow__steps button {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-content: start;
+    gap: var(--s1);
+    width: 100%;
+    height: 100%;
+    padding: var(--s2);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .flow__steps button:hover {
+    background: var(--paper-2);
+  }
+  .flow__steps button:focus-visible {
+    outline-offset: -3px;
+  }
+  .flow__no {
+    font-weight: 700;
+    color: var(--signal-ink);
+  }
+  .flow__body {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.9375rem;
+    color: var(--ink-2);
+  }
+  /* The bar along the top of the current step fills while it plays. */
+  .flow__steps li.is-on::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 5px;
+    background: var(--signal);
+    transform-origin: left;
+  }
+  .flow__more {
+    margin-top: var(--s3);
+    color: var(--ink-2);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .is-live .is-on .wire__ink {
+      animation: flow-draw 700ms cubic-bezier(0.5, 0, 0.3, 1) calc(var(--k) * 600ms) backwards;
+    }
+    .is-live .is-on .wire__pulse {
+      animation: flow-pulse 800ms cubic-bezier(0.5, 0, 0.3, 1) calc(var(--k) * 600ms) backwards;
+    }
+    .is-playing .flow__steps li.is-on::before {
+      animation: flow-bar var(--step) linear;
+    }
+  }
+  @keyframes flow-draw {
+    from {
+      stroke-dashoffset: 1.01;
+    }
+  }
+  @keyframes flow-pulse {
+    to {
+      stroke-dashoffset: -1;
+    }
+  }
+  @keyframes flow-bar {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @media (max-width: 860px) {
+    .flow__steps {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .flow__steps li {
+      border-left: 0;
+    }
+    .flow__steps li:nth-child(n + 2) {
+      border-top: 1px solid var(--line-strong);
+    }
+  }
+  @media (max-width: 640px) {
+    .flow__sheet {
+      padding: 12px 12px var(--s2);
+    }
+    .flow__svg--wide {
+      display: none;
+    }
+    .flow__svg--narrow {
+      display: block;
+    }
+    .flow__toggle {
+      position: static;
+      width: 100%;
+      margin-top: var(--s2);
+    }
+  }
+</style>

@@ -36,7 +36,7 @@ const wires = [
   { from: 'webhooks', to: 'jobs', signal: 'QueueLike', d: 'M680,480 V400', lx: 692, ly: 444, anchor: 'start', carries: 'retries scheduled with delayMs instead of an inline loop' },
   { from: 'billing', to: 'webhooks', signal: 'ShipStackEvent', d: 'M240,524 H580', lx: 410, ly: 524, carries: 'billing.subscription.* events forwarded to webhooks.send()' },
   { from: 'api-keys', to: 'rate-limit', signal: 'RateLimiterLike', d: 'M960,212 H780', lx: 870, ly: 212, carries: 'createApiKeys({ rateLimiter }) limits each key after it was verified' },
-  { from: 'api-keys', to: 'rbac', signal: 'Principal', d: 'M1060,168 V68 H780', lx: 920, ly: 68, carries: 'a verified key is a principal; give its id a role and rbac.can() answers' },
+  { from: 'api-keys', to: 'rbac', signal: 'Principal', d: 'M1060,168 V68 H780', lx: 920, ly: 68, carries: 'a verified key is a principal; check its scopes as well as rbac.can(), because rotating a key hands over its roles' },
 ];
 ---
 
@@ -205,7 +205,7 @@ const wires = [
     </p>
     <p class="example">
       See the first eight parts wired into one app:
-      <a href={`${GITHUB_ORG}/website/tree/main/examples/saas-api`} rel="noopener">examples/saas-api</a>, a small Hono
+      <a href={`${GITHUB_ORG}/ShipStack-AI.github.io/tree/main/examples/saas-api`} rel="noopener">examples/saas-api</a>, a small Hono
       and Postgres API. You can read it today; you cannot run it yet, because the packages are not on npm and the module
       repos are private.
     </p>

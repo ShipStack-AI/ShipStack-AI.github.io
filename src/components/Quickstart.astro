@@ -19,7 +19,7 @@ const used = modules.filter((m) => m.slug === 'auth' || m.slug === 'rate-limit')
       <span class="label label--ink">Checked, not assumed</span>
       <p>
         These exact steps were run against {used.map((m, i) => (<>{i > 0 && ' and '}<code>{m.name}@{shortRef(m)}</code></>))}
-        with Hono's <code>app.request()</code>. Not on npm yet: until the first publish, install from the GitHub repos.
+        with Hono's <code>app.request()</code>. The packages are not on npm yet and the module repositories are still private, so you can read these steps today but not run them.
       </p>
     </aside>
   </div>

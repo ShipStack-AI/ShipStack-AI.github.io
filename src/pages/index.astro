@@ -1,5 +1,6 @@
 ---
 import SectionHead from '../components/SectionHead.astro';
+import SignupFlow from '../components/SignupFlow.astro';
 import Slipway from '../components/Slipway.astro';
 import { allNotes } from '../data/notes';
 import { cap, judged, mainProject, PROJECT_STATUS, projects, type ProjectStatus, say } from '../data/projects';
@@ -109,10 +110,12 @@ const inState = (s: ProjectStatus) => projects.filter((p) => p.status === s);
     </div>
   </section>
 
+  <SignupFlow no="02" />
+
   {demos.length > 0 && (
     <section class="section" id="demos" aria-labelledby="demos-title">
       <div class="wrap">
-        <SectionHead no="02" kicker="Demos" title="See it work. See where it fails." id="demos-title">
+        <SectionHead no="03" kicker="Demos" title="See it work. See where it fails." id="demos-title">
           We want you to be able to check what we say. Each demo replays runs that were recorded from the real code, and
           it includes the cases that the code does not catch.
         </SectionHead>
@@ -142,7 +145,7 @@ const inState = (s: ProjectStatus) => projects.filter((p) => p.status === s);
 
   <section class="section" id="how" aria-labelledby="how-title">
     <div class="wrap">
-      <SectionHead no={demos.length > 0 ? '03' : '02'} kicker="How we decide" title="How a project starts, and how it stops." id="how-title" />
+      <SectionHead no={demos.length > 0 ? '04' : '03'} kicker="How we decide" title="How a project starts, and how it stops." id="how-title" />
       <div class="how">
         <ol class="steps" role="list">
           {steps.map(([t, body], i) => (

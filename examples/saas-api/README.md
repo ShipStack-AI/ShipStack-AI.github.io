@@ -15,7 +15,7 @@ Teams own projects. Read it in this order, about 15 minutes:
 | --- | --- |
 | auth | sign-up by email, a password chosen through the emailed link, sign-in, sessions, password reset |
 | rbac | `owner`, `admin` and `member`, per team |
-| rate-limit | auth attempts (per IP and email), auth requests per IP, project creation per user |
+| rate-limit | auth attempts (per IP and email), auth requests per IP, each kind of write per user |
 | notifications + jobs | emails are queued in Postgres and sent by a worker |
 | billing | the `free` plan allows 3 projects per team, `pro` allows 100 |
 | webhooks | a signed `project.created` request to URLs the team registers |
@@ -117,7 +117,8 @@ Stripe are set. That does not fix these, which are yours to change:
   with more than one instance.
 - Uploaded files live in memory and disappear on restart. Use the S3 adapter.
 - Behind a reverse proxy, set `TRUSTED_PROXY_HOPS` to the number of proxies of your own, or everyone
-  shares one rate limit. The client address is read from the right of `X-Forwarded-For`.
+  shares one rate limit. The client address is read from the right of `X-Forwarded-For`. An IPv6
+  address counts as its /64 network.
 - Email jobs hold the emailed link, with its token, in clear text in the `pgboss` tables. A finished
   job is deleted about an hour later (cleanup runs every 5 minutes). A job that never ran, for
   example with no worker, can stay for 14 days. Restrict who can read that schema.

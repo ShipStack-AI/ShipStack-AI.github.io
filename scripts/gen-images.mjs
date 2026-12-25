@@ -79,10 +79,10 @@ const noteCards = readdirSync(notesDir).map((file) => {
 </style><body style="--w:1200px;--h:630px"><div class="f"><div class="k mono"><b>ShipStack AI</b> / Notes</div><h1>${title}</h1>${drawing ? `<div class="t">${drawing}</div>` : ''}</div></body>`, 1200, 630];
 });
 
-const icon = (size) => `<!doctype html><style>${css} body{background:#F4F1EA;background-image:none;display:grid;place-items:center}</style>
-<body style="--w:${size}px;--h:${size}px"><svg viewBox="0 0 32 32" width="${size * 0.78}" height="${size * 0.78}">
-<rect x="1" y="1" width="30" height="30" fill="none" stroke="#141414" stroke-width="2"/><rect x="7" y="7" width="18" height="5" fill="#141414"/>
-<rect x="7" y="14" width="18" height="5" fill="#FF5B1F"/><rect x="7" y="21" width="18" height="4" fill="#141414"/></svg></body>`;
+// The touch icons are the light version of the favicon.
+const mark = readFileSync(join(root, 'public/favicon.svg'), 'utf8');
+const icon = (size) => `<!doctype html><style>${css} body{background-image:none} svg{display:block;width:100%;height:100%}</style>
+<body style="--w:${size}px;--h:${size}px">${mark}</body>`;
 
 const dir = mkdtempSync(join(tmpdir(), 'og-'));
 const browser = await chromium.launch();
